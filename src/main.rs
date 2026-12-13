@@ -1,5 +1,486 @@
-use bevy::prelude::*;
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod actor;
+mod art;
+mod journey;
+mod town;
+
+use art::*;
+use bevy::{
+    core_pipeline::tonemapping::Tonemapping,
+    input::mouse::MouseWheel,
+    prelude::*,
+    render::view::screenshot::{Screenshot, save_to_disk},
+    window::WindowResolution,
+};
+use journey::*;
+
+#[derive(Component, Clone, Copy)]
+enum Moving {
+    Person(bool),
+    Arm(bool, f32),
+    Leg(f32),
+    Shadow(bool),
+    Scarf,
+    Marker(usize),
+    Field(usize),
+    Petal(Vec3),
+    Destination,
+    Pulse,
+    Water(f32, f32),
+}
+#[derive(Component, PartialEq, Eq, Clone, Copy)]
+enum Label {
+    Title,
+    Quest,
+    Hint,
+    Name,
+    Focus,
+    Controls,
+}
 
 fn main() {
-    App::new().add_plugins(DefaultPlugins).run();
+    let mut app = App::new();
+    app.insert_resource(ClearColor(hue(0x9bd6f1)))
+        .init_resource::<Journey>()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Thiên Cơ 3099  •  Lạc Vân Thành".into(),
+                resolution: WindowResolution::new(1280., 720.).with_scale_factor_override(1.),
+                ..default()
+            }),
+            ..default()
+        }))
+        .add_systems(Startup, setup)
+        .add_systems(Update, (control, animate, hud).chain());
+    if std::env::args().any(|x| x == "--capture") {
+        app.add_systems(Last, capture);
+    }
+    app.run();
+}
+fn setup(
+    mut cmd: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+    mut fonts: ResMut<Assets<Font>>,
+) {
+    cmd.spawn((
+        Camera3d::default(),
+        camera_at(&Journey::default()),
+        Tonemapping::None,
+        Msaa::Off,
+        Projection::Perspective(PerspectiveProjection {
+            fov: 0.90,
+            near: 0.09,
+            far: 155.,
+            ..default()
+        }),
+        DistanceFog {
+            color: hue(0xc1e4ea),
+            falloff: FogFalloff::Linear {
+                start: 14.,
+                end: 72.,
+            },
+            ..default()
+        },
+    ));
+    let paint = mats.add(StandardMaterial {
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
+    cmd.spawn((
+        Mesh3d(meshes.add(town::town().mesh())),
+        MeshMaterial3d(paint.clone()),
+    ));
+    let mut put = |m: Art, part: Moving| {
+        cmd.spawn((
+            Mesh3d(meshes.add(m.mesh())),
+            MeshMaterial3d(paint.clone()),
+            part,
+        ));
+    };
+    for npc in [false, true] {
+        put(actor::body(npc), Moving::Person(npc));
+        let mut shadow = Art::default();
+        shadow.disc(Vec3::ZERO, 0.43, 0x795b56);
+        put(shadow, Moving::Shadow(npc));
+        for s in [-1., 1.] {
+            put(actor::limb(true), Moving::Arm(npc, s));
+            if !npc {
+                put(actor::limb(false), Moving::Leg(s));
+            }
+        }
+    }
+    put(actor::ribbon(), Moving::Scarf);
+    for i in 0..4 {
+        let col = if i == 3 { 0xffc632 } else { 0x29fff1 };
+        put(actor::jewel(col), Moving::Marker(i));
+        let mut a = Art::default();
+        a.ring(Vec3::ZERO, 0.96, 0.035, col);
+        a.ring(Vec3::ZERO, 0.74, 0.062, col);
+        for j in 0..8 {
+            let t = j as f32 * std::f32::consts::FRAC_PI_4;
+            a.disc(p(t.cos(), 0., t.sin()) * 0.85, 0.054, 0xfffeed);
+        }
+        put(a, Moving::Field(i));
+    }
+    for part in [Moving::Destination, Moving::Pulse] {
+        let mut a = Art::default();
+        a.ring(Vec3::ZERO, 0.6, 0.045, 0xfff1be);
+        put(a, part);
+    }
+    let mut r = Seed(27);
+    let mut petal = Art::default();
+    petal.quad(
+        p(-0.052, 0., 0.),
+        p(0., 0.012, -0.035),
+        p(0.062, 0., 0.),
+        p(0., 0., 0.035),
+        0xff96b2,
+        1.,
+    );
+    let petal = meshes.add(petal.mesh());
+    for _ in 0..145 {
+        cmd.spawn((
+            Mesh3d(petal.clone()),
+            MeshMaterial3d(paint.clone()),
+            Moving::Petal(p(r.spread(12.), r.rand() * 6., 4. + r.spread(13.))),
+        ));
+    }
+    for _ in 0..12 {
+        let mut a = Art::default();
+        a.ring(Vec3::ZERO, 0.5, 0.024, 0xaffff3);
+        cmd.spawn((
+            Mesh3d(meshes.add(a.mesh())),
+            MeshMaterial3d(paint.clone()),
+            Moving::Water(
+                r.spread(7.) + if r.rand() > 0.5 { 10. } else { -10. },
+                6.5 + r.spread(2.6),
+            ),
+        ));
+    }
+    let font = fonts.add(
+        Font::try_from_bytes(include_bytes!("../assets/BeVietnamPro-Medium.ttf").to_vec()).unwrap(),
+    );
+    for (kind, txt, size, x, y) in [
+        (Label::Title, "LẠC VÂN THÀNH", 21., 24., 20.),
+        (Label::Quest, "", 17., 24., 20.),
+        (Label::Hint, "", 16., 24., 76.),
+        (Label::Name, "Vân Nhi", 15., 0., 0.),
+        (Label::Focus, "", 17., 0., 0.),
+        (Label::Controls, "", 15., 0., 0.),
+    ] {
+        let center = matches!(kind, Label::Controls | Label::Focus);
+        let right = matches!(kind, Label::Quest | Label::Hint);
+        let small = kind == Label::Name;
+        let mut n = Node {
+            position_type: PositionType::Absolute,
+            padding: UiRect::axes(
+                Val::Px(if small { 7. } else { 18. }),
+                Val::Px(if small { 3. } else { 9. }),
+            ),
+            border: UiRect::bottom(Val::Px(if small { 0. } else { 2. })),
+            ..default()
+        };
+        if center {
+            n.left = Val::Percent(0.);
+            n.right = Val::Percent(0.);
+            n.margin = UiRect::horizontal(Val::Auto);
+            n.bottom = Val::Px(if kind == Label::Focus { 75. } else { 18. });
+        } else {
+            n.top = Val::Px(y);
+            if right {
+                n.right = Val::Px(x);
+            } else {
+                n.left = Val::Px(x);
+            }
+        }
+        cmd.spawn((
+            Text::new(txt),
+            TextFont {
+                font: font.clone(),
+                font_size: size,
+                ..default()
+            },
+            TextColor(hue(
+                if matches!(kind, Label::Title | Label::Quest | Label::Focus) {
+                    0xffdf93
+                } else {
+                    0xfff5e2
+                },
+            )),
+            TextLayout::new_with_justify(JustifyText::Center),
+            n,
+            BorderRadius::all(Val::Px(7.)),
+            BorderColor(hue(0xe1ae5d)),
+            BackgroundColor(Color::srgba(0.035, 0.093, 0.14, 0.89)),
+            kind,
+        ));
+    }
+}
+
+fn camera_at(g: &Journey) -> Transform {
+    let pos = p(g.pos.x, 0., g.pos.y);
+    let t = (g.zoom - 1.).max(0.);
+    Transform::from_translation(pos + p(0., 3.48 + 5.1 * t, 6.05) * g.zoom)
+        .looking_at(pos + p(0., 0.93, -1.77), Vec3::Y)
+}
+fn loc(v: Vec2, h: f32) -> Vec3 {
+    p(v.x, ground(v) + h, v.y)
+}
+fn control(
+    mut g: ResMut<Journey>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut wheel: EventReader<MouseWheel>,
+    time: Res<Time>,
+    window: Single<&Window>,
+    mut cam: Single<(&Camera, &GlobalTransform, &mut Transform), With<Camera3d>>,
+) {
+    if keys.just_pressed(KeyCode::KeyR) {
+        *g = Journey::default();
+    }
+    for e in wheel.read() {
+        g.zoom = (g.zoom - e.y.clamp(-1., 1.) * 0.09).clamp(0.75, 1.85);
+    }
+    if mouse.just_pressed(MouseButton::Left) {
+        if let Some(cursor) = window.cursor_position() {
+            let direct = g.objective().filter(|(v, _)| {
+                let h = if *v == GUIDE { 1.45 } else { 1.0 };
+                cam.0
+                    .world_to_viewport(cam.1, loc(*v, h))
+                    .is_ok_and(|xy| (xy.x - cursor.x).abs() < 34. && (xy.y - cursor.y).abs() < 76.)
+            });
+            if let Some((v, _)) = direct {
+                g.click(v);
+            } else if let Ok(ray) = cam.0.viewport_to_world(cam.1, cursor) {
+                if let Some(d) = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Dir3::Y)) {
+                    g.click(
+                        ray.get_point(d)
+                            .xz()
+                            .clamp(Vec2::new(-10.5, -10.), Vec2::new(10.5, 18.)),
+                    );
+                }
+            }
+        }
+    }
+    if keys.just_pressed(KeyCode::KeyF) {
+        g.interact();
+    }
+    let axis = |a, b| (keys.pressed(a) as i32 - keys.pressed(b) as i32) as f32;
+    let input = Vec2::new(
+        axis(KeyCode::KeyD, KeyCode::KeyA),
+        axis(KeyCode::KeyS, KeyCode::KeyW),
+    );
+    g.step(
+        time.delta_secs().min(0.06),
+        input,
+        keys.just_pressed(KeyCode::Space),
+    );
+    *cam.2 = camera_at(&g);
+}
+
+fn animate(
+    g: Res<Journey>,
+    time: Res<Time>,
+    mut parts: Query<(&Moving, &mut Transform, &mut Visibility)>,
+) {
+    let t = time.elapsed_secs();
+    let wave = if g.flying() {
+        0.7
+    } else if g.moving {
+        g.stride.sin()
+    } else {
+        0.
+    };
+    let hero = Transform::from_translation(loc(g.pos, g.altitude() + wave.abs() * 0.065))
+        .with_rotation(Quat::from_rotation_y((-g.dir.x).atan2(-g.dir.y)));
+    let npc =
+        Transform::from_translation(loc(GUIDE, 0.)).with_rotation(Quat::from_rotation_y(-2.65));
+    let person = |n| if n { npc } else { hero };
+    for (part, mut tr, mut vis) in &mut parts {
+        let mut show = true;
+        *tr = match *part {
+            Moving::Person(n) => person(n),
+            Moving::Leg(s) => {
+                hero * Transform::from_xyz(0.132 * s, 0.83, 0.)
+                    .with_rotation(Quat::from_rotation_x(0.66 * s * wave))
+            }
+            Moving::Arm(n, s) => {
+                person(n)
+                    * Transform::from_xyz(s * 0.264, 1.25, 0.).with_rotation(
+                        Quat::from_rotation_z(s * if !n && g.flying() { 1.41 } else { 0.18 })
+                            * Quat::from_rotation_x(if n { 0.26 } else { -0.63 * s * wave }),
+                    )
+            }
+            Moving::Scarf => {
+                hero * Transform::from_xyz(0.18, 1.35, 0.17).with_rotation(
+                    Quat::from_rotation_y(0.16 * (4. * t).sin())
+                        * Quat::from_rotation_x(0.16 * (5. * t).cos()),
+                )
+            }
+            Moving::Shadow(n) => {
+                let v = if n { GUIDE } else { g.pos };
+                Transform::from_translation(loc(v, if in_water(v) { 0.214 } else { 0.016 }))
+                    .with_scale(p(1.1, 1., 0.73))
+            }
+            Moving::Marker(i) | Moving::Field(i) => {
+                let guide = i == 3;
+                let at = if guide { GUIDE } else { SEALS[i] };
+                let marker = matches!(part, Moving::Marker(_));
+                show = if guide {
+                    matches!(g.phase, Story::Meet | Story::Return)
+                } else {
+                    !g.active[i]
+                };
+                let height = if marker {
+                    (if guide { 2.78 } else { 1.03 }) + 0.1 * (2.7 * t + i as f32).sin()
+                } else {
+                    0.038
+                };
+                Transform::from_translation(loc(at, height))
+                    .with_rotation(Quat::from_rotation_y(t * 1.4))
+                    .with_scale(Vec3::splat(if guide { 0.68 } else { 1. }))
+            }
+            Moving::Petal(a) => {
+                let b = p(
+                    a.x + (t + a.z).sin() * 0.82,
+                    (a.y - t * 0.64).rem_euclid(6.),
+                    a.z + 0.55 * (t + a.x).cos(),
+                );
+                Transform::from_translation(b).with_rotation(Quat::from_euler(
+                    EulerRot::XYZ,
+                    t + a.x,
+                    t * 1.6 + a.y,
+                    t * 1.1,
+                ))
+            }
+            Moving::Destination | Moving::Pulse => {
+                let pulse = matches!(part, Moving::Pulse);
+                show = if pulse {
+                    g.pulse > 0.
+                } else {
+                    g.target.is_some()
+                };
+                let v = if pulse {
+                    g.pos
+                } else {
+                    g.target.unwrap_or(g.pos)
+                };
+                Transform::from_translation(loc(v, if in_water(v) { 0.23 } else { 0.046 }))
+                    .with_scale(Vec3::splat(if pulse { 3.5 - 5. * g.pulse } else { 0.55 }))
+            }
+            Moving::Water(x, z) => Transform::from_xyz(x, -0.203, z)
+                .with_scale(Vec3::splat(0.65 + 0.35 * (t + x).sin())),
+        };
+        *vis = if show {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+}
+fn hud(
+    g: Res<Journey>,
+    cam: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut labels: Query<(&Label, &mut Text, &mut Node, &mut Visibility)>,
+) {
+    let count = g.active.iter().filter(|x| **x).count();
+    let mut hint = String::new();
+    let mut focus = String::new();
+    if let Some((v, name)) = g.objective() {
+        let d = v - g.pos;
+        let side = if d.x.abs() > d.y.abs() {
+            if d.x > 0. { "Phải" } else { "Trái" }
+        } else if d.y > 0. {
+            "Phía sau"
+        } else {
+            "Phía trước"
+        };
+        if d.length() <= REACH {
+            focus = match g.phase {
+                Story::Meet => {
+                    "Vân Nhi   /   Mạch ngọc đã tắt. Giúp ta đánh thức ba ấn nhé!     [F]  Nhận lời"
+                        .into()
+                }
+                Story::Return => "Vân Nhi   /   Ánh sáng đã trở về!     [F]  Hoàn thành".into(),
+                _ => format!("Ấn {name}     [F]  Kích hoạt"),
+            };
+        } else {
+            hint = format!("{name}   /   {side}   ·   {:.0} m", d.length());
+        }
+    } else {
+        focus = "Ba ấn đã sáng   ·   Hoàn thành nhiệm vụ     [R]  Chơi lại".into();
+    }
+    for (label, mut txt, mut n, mut vis) in &mut labels {
+        let value = match *label {
+            Label::Title => continue,
+            Label::Quest => match g.phase {
+                Story::Meet => "Gặp Vân Nhi".into(),
+                Story::Seek => format!("Đánh thức ba ấn    {count} / 3"),
+                Story::Return => "Trở về gặp Vân Nhi".into(),
+                Story::End => "Lạc Vân hồi sinh".into(),
+            },
+            Label::Name => {
+                if let Ok(xy) = cam.0.world_to_viewport(cam.1, loc(GUIDE, 2.24)) {
+                    n.left = Val::Px(xy.x - 37.);
+                    n.top = Val::Px(xy.y - 14.);
+                    *vis = Visibility::Visible;
+                } else {
+                    *vis = Visibility::Hidden;
+                }
+                continue;
+            }
+            Label::Controls => {
+                let status = if g.cooldown > 0. {
+                    format!("{:.1} s", g.cooldown)
+                } else {
+                    "Khinh công".into()
+                };
+                format!(
+                    "WASD / Chuột trái   Di chuyển      SPACE   {status}      F   Tương tác      Cuộn   Thu phóng"
+                )
+            }
+            Label::Hint => hint.clone(),
+            Label::Focus => focus.clone(),
+        };
+        *vis = if value.is_empty() {
+            Visibility::Hidden
+        } else {
+            Visibility::Visible
+        };
+        if txt.0 != value {
+            txt.0 = value;
+        }
+    }
+}
+
+fn capture(
+    mut cmd: Commands,
+    mut frame: Local<u32>,
+    mut exit: EventWriter<AppExit>,
+    mut g: ResMut<Journey>,
+) {
+    *frame += 1;
+    match *frame {
+        14 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("town.png"));
+        }
+        19 => {
+            g.pos = GUIDE;
+            g.interact();
+            g.pos = Vec2::new(0., 8.);
+            g.zoom = 1.25;
+            g.cooldown = COOLDOWN - 0.3;
+        }
+        22 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("bridge.png"));
+        }
+        31 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }

@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   game:
     name: ${{ matrix.os }}
@@ -20,6 +21,17 @@ jobs:
       CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG: "false"
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for initial Windows dependency cache
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ($i=0; $i -lt 40; $i++) {
+            $status = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/49133750780" --jq .status
+            if ($status -ne 'in_progress') { break }
+            Start-Sleep -Seconds 15
+          }
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
@@ -32,10 +44,33 @@ jobs:
       - run: rustc --version
       - run: cargo build
       - run: cargo test
+      - name: Render two views with Mesa
+        if: runner.os == 'Linux'
+        env:
+          WGPU_BACKEND: vulkan
+        run: |
+          timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" target/debug/thien-co-3099 --capture
+          test -s town.png && test -s bridge.png
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: Lac-Van-Bevy
+          path: |
+            town.png
+            bridge.png
+            Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+      - name: Bundle game and font license
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item target/debug/thien-co-3099.exe dist/
+          Copy-Item assets/OFL.txt dist/
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
           name: Thien-Co-3099-Windows-x64
-          path: target/debug/thien-co-3099.exe
+          path: dist/
           if-no-files-found: error
           retention-days: 7
