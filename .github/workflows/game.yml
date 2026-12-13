@@ -79,6 +79,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           /usr/bin/python3 checks/frames.py
+      - name: Check lightweight Vulkan mode separately
+        if: runner.os == 'Linux'
+        run: |
+          mkdir simple
+          cd simple
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" ../target/debug/thien-co-3099 --vulkan --simple --capture
+          /usr/bin/python3 ../checks/frames.py
       - name: Bundle game and font license
         if: runner.os == 'Windows'
         run: |

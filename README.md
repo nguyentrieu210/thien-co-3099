@@ -1,10 +1,12 @@
-# Thiên Cơ 3099 · Lạc Vân Thành
+# Thiên Cơ 3099 · Lạc Vân Thành 0.2
 
-Bản thử nhập vai 3D chơi đơn bằng Rust và Bevy. Gặp Vân Nhi bên cầu, đánh thức ba ấn ngọc theo thứ tự tùy chọn, rồi quay về gặp cô để hoàn thành nhiệm vụ. Cảnh, nhân vật và chuyển động được dựng bằng mã Rust. Trò chơi không cần máy chủ.
+Bản chơi thử 3D một người bằng Rust và Bevy. Gặp Vân Nhi bên cầu, đánh thức ba ấn ngọc theo thứ tự tùy chọn, rồi quay về gặp cô. Mỗi ấn làm sáng thêm một vòng trên cổng tháp. Trò chơi hoạt động ngoại tuyến.
 
 ## Chơi trên Windows x64
 
-Mở [Actions](https://github.com/nguyentrieu210/thien-co-3099/actions?query=branch%3Aprototype%2Flac-van), chọn lượt chạy thành công mới nhất, tải **Thien-Co-3099-Windows-x64**, giải nén rồi chạy **thien-co-3099.exe**. Bản thử chưa ký số. Phông chữ và mô hình đã nằm trong tệp thực thi. Giữ kèm OFL.txt khi phân phối.
+Mở [Actions](https://github.com/nguyentrieu210/thien-co-3099/actions?query=branch%3Aprototype%2Flac-van), chọn lượt chạy thành công mới nhất, tải **Thien-Co-3099-Windows-x64**, giải nén rồi chạy **thien-co-3099.exe**. Giữ kèm OFL.txt khi phân phối. Bản thử chưa ký số.
+
+Windows mặc định dùng DirectX 12. Nếu màn hình nháy hoặc mất nhân vật, đóng game bằng **Alt+F4**. Đổi tên tệp thực thi thành **Thien-Co-Vulkan.exe** để dùng Vulkan với cảnh nhẹ hơn. Tên tệp cần giữ chữ Vulkan. Tùy chọn dòng lệnh `--simple` giảm hiệu ứng trên backend hiện tại. Tùy chọn `--vulkan` chọn Vulkan. Thông tin khởi động và lỗi nghiêm trọng được ghi vào Lac-Van.log cạnh tệp thực thi nếu thư mục cho phép ghi.
 
 | Thao tác | Phím |
 |---|---|
@@ -13,14 +15,25 @@ Mở [Actions](https://github.com/nguyentrieu210/thien-co-3099/actions?query=bra
 | Nói chuyện hoặc kích hoạt ấn ở gần | F |
 | Khinh công theo hướng đi | Space |
 | Thu phóng và thay đổi độ cao góc nhìn | Con lăn chuột |
+| Bật hoặc tắt nhạc | M |
+| Giảm hoặc tăng âm lượng nhạc | Phím trừ hoặc phím bằng ở hàng số |
+| Bật hoặc tắt hiệu ứng âm thanh | N |
 | Chơi lại | R |
 
-## Phạm vi
+## Hình ảnh và âm nhạc
 
-Một khu vực nhỏ, một nhân vật trao nhiệm vụ và ba ấn. Có thể lội qua sông hoặc dùng khinh công. Ưu tiên thử góc máy, di chuyển và tương tác. Va chạm với lan can, cây và đồ trang trí chưa được mô phỏng. Chưa có chiến đấu, lưu tiến độ, âm thanh hay chế độ nhiều người.
+Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nước và đèn lồng. Mã WGSL trong `src/ink.wgsl` tô màu theo vị trí, thời gian và góc nhìn. Bản nhẹ dùng vật liệu màu đỉnh, tắt FXAA và quầng sáng. Nhân vật và cảnh đều dùng dữ liệu hình khối do Rust tạo.
+
+Nhạc nền **Gió qua cầu Ngọc** dài 60 giây, tiết tấu 80 BPM, giai điệu mô phỏng tiếng sáo và dây gảy. Bản nhạc cùng bảy hiệu ứng được tổng hợp từ `score.mjs`, không cần dịch vụ âm thanh bên ngoài. Nghe bản WAV trong mục **Lac-Van-OST** trên GitHub Actions.
 
 ## Phát triển
 
-GitHub Actions biên dịch trên Windows và Ubuntu, chạy kiểm thử Rust và chụp hai khung hình Bevy trên Linux với Mesa và Xvfb. Tùy chọn `--capture` tự đặt cảnh và ghi `town.png`, `bridge.png` vào thư mục làm việc rồi thoát. Thời gian dựng hình bằng phần mềm trên CI không đại diện cho FPS trên máy người chơi.
+Dùng Node.js 22 trở lên để chạy `node score.mjs` trước khi biên dịch. Lệnh này tạo ngân hàng âm thanh trong `assets/sound`. Cargo nhúng âm thanh, shader và phông chữ vào tệp thực thi. Dùng `cargo build --locked` và `cargo test --locked` với Rust stable. Linux cần ALSA, X11 và Vulkan.
+
+GitHub Actions kiểm tra Windows DirectX 12 và Linux Vulkan bằng các khung hình do game tạo khi chạy với `--capture`. Kiểm tra bao gồm độ ổn định của vùng tóc và áo nhân vật, ảnh lúc khinh công và tín hiệu âm thanh phát qua thiết bị ảo Linux. Các kết quả này không đo FPS trên máy thật.
+
+## Phạm vi
+
+Một khu vực nhỏ, một nhân vật trao nhiệm vụ và ba ấn. Chưa có chiến đấu, lưu tiến độ, âm thanh lời thoại hay chế độ nhiều người. Chưa mô phỏng va chạm với lan can, cây và đồ trang trí.
 
 Phông chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro) của The Be Vietnam Pro Project Authors, giấy phép [SIL OFL 1.1](assets/OFL.txt).

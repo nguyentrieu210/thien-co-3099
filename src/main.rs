@@ -627,26 +627,34 @@ fn capture(
 ) {
     *frame += 1;
     match *frame {
+        21 => {
+            // Exercise the walk animation and moving camera during the visibility check.
+            g.target = Some(Vec2::new(0., 14.65));
+        }
         n @ 23..=29 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk(format!("check-{n}.png")));
         }
         30 => {
+            g.pos = Vec2::new(0., 16.);
+            g.target = None;
+        }
+        33 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("town.png"));
         }
-        35 => {
+        37 => {
             g.pos = GUIDE;
             g.interact();
             g.pos = Vec2::new(0., 10.);
             g.zoom = 1.25;
             g.cooldown = COOLDOWN - 0.3;
         }
-        39 => {
+        41 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        n if n >= 48 && std::path::Path::new("bridge.png").exists() => {
+        n if n >= 52 && std::path::Path::new("bridge.png").exists() => {
             exit.write(AppExit::Success);
         }
         n if n > 190 => panic!("frame capture timed out"),
