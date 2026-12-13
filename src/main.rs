@@ -137,6 +137,8 @@ fn setup(
     cmd.spawn((
         Mesh3d(meshes.add(town::town().mesh())),
         MeshMaterial3d(paint.clone()),
+        bevy::render::view::NoFrustumCulling,
+        bevy::render::batching::NoAutomaticBatching,
     ));
     let mut put = |m: Art, part: Moving| {
         cmd.spawn((
@@ -200,10 +202,12 @@ fn setup(
         1.,
     );
     let petal = meshes.add(petal.mesh());
-    for _ in 0..145 {
+    for _ in 0..70 {
         cmd.spawn((
             Mesh3d(petal.clone()),
             MeshMaterial3d(paint.clone()),
+            bevy::render::view::NoFrustumCulling,
+            bevy::render::batching::NoAutomaticBatching,
             Moving::Petal(p(r.spread(12.), r.rand() * 6., 4. + r.spread(13.))),
         ));
     }
@@ -213,6 +217,8 @@ fn setup(
         cmd.spawn((
             Mesh3d(meshes.add(a.mesh())),
             MeshMaterial3d(paint.clone()),
+            bevy::render::view::NoFrustumCulling,
+            bevy::render::batching::NoAutomaticBatching,
             Moving::Water(
                 r.spread(7.) + if r.rand() > 0.5 { 10. } else { -10. },
                 6.5 + r.spread(2.6),

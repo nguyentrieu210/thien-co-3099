@@ -29,6 +29,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libasound2-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libudev-dev libxi-dev libxrandr-dev libxcursor-dev mesa-vulkan-drivers xvfb xauth python3-pil
+      - run: node score.mjs
       - run: rustc --version
       - run: cargo build --locked
       - run: cargo test --locked
@@ -50,6 +51,13 @@ jobs:
             bridge.png
             Cargo.lock
           if-no-files-found: error
+          retention-days: 7
+      - name: Music preview
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lac-Van-OST
+          path: assets/sound/gio-qua-cau-ngoc.wav
           retention-days: 7
       - name: Reject empty scene captures
         if: runner.os == 'Linux'
