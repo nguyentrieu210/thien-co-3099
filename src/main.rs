@@ -27,6 +27,7 @@ enum Moving {
     Destination,
     Pulse,
     Water(f32, f32),
+    Gate(usize),
 }
 #[derive(Component, PartialEq, Eq, Clone, Copy)]
 enum Label {
@@ -77,7 +78,7 @@ fn setup(
         Tonemapping::None,
         Msaa::Off,
         Projection::Perspective(PerspectiveProjection {
-            fov: 0.90,
+            fov: 0.99,
             near: 0.09,
             far: 155.,
             ..default()
@@ -120,6 +121,18 @@ fn setup(
         }
     }
     put(actor::ribbon(), Moving::Scarf);
+    for i in 0..3 {
+        let mut dial = Art::default();
+        dial.ring(Vec3::ZERO, 1.11 - i as f32 * 0.31, 0.067, 0x6ffff2);
+        for s in [-1., 1.] {
+            dial.block(
+                p(0., 0., s * (1.11 - i as f32 * 0.31)),
+                p(0.28, 0.12, 0.24),
+                0xffc45f,
+            );
+        }
+        put(dial, Moving::Gate(i));
+    }
     for i in 0..4 {
         let col = if i == 3 { 0xffc632 } else { 0x29fff1 };
         put(actor::jewel(col), Moving::Marker(i));
@@ -185,20 +198,17 @@ fn setup(
             position_type: PositionType::Absolute,
             padding: UiRect::axes(
                 Val::Px(if small { 7. } else { 18. }),
-                Val::Px(if small { 2. } else { 3. }),
+                Val::Px(if small { 2. } else { 7. }),
             ),
             border: UiRect::bottom(Val::Px(if small { 0. } else { 2. })),
             ..default()
         };
         if center {
-            n.left = Val::Percent(0.);
-            n.width = Val::Px(if kind == Label::Focus { 680. } else { 720. });
-            n.max_width = Val::Percent(98.);
-            n.right = Val::Percent(0.);
-            n.margin = UiRect::horizontal(Val::Auto);
+            n.width = Val::Percent(96.);
+            n.max_width = Val::Px(if kind == Label::Focus { 680. } else { 720. });
             n.bottom = Val::Px(if kind == Label::Focus { 75. } else { 18. });
         } else {
-            n.top = Val::Px(y);
+            n.top = Val::Px(if kind == Label::Hint { 64. } else { y });
             if right {
                 n.right = Val::Px(x);
             } else {
@@ -232,8 +242,9 @@ fn setup(
 fn camera_at(g: &Journey) -> Transform {
     let pos = p(g.pos.x, 0., g.pos.y);
     let t = (g.zoom - 1.).max(0.);
-    Transform::from_translation(pos + p(0., 3.48 + 5.1 * t, 6.05) * g.zoom)
-        .looking_at(pos + p(0., 0.93, -1.77), Vec3::Y)
+    let lift = g.altitude() * 0.48;
+    Transform::from_translation(pos + p(0., 2.75 + 6.25 * t, 6.35) * g.zoom + Vec3::Y * lift)
+        .looking_at(pos + p(0., 1.24 + lift, -1.77), Vec3::Y)
 }
 fn loc(v: Vec2, h: f32) -> Vec3 {
     p(v.x, ground(v) + h, v.y)
@@ -311,6 +322,13 @@ fn animate(
     for (part, mut tr, mut vis) in &mut parts {
         let mut show = true;
         *tr = match *part {
+            Moving::Gate(i) => {
+                show = g.active[i];
+                Transform::from_xyz(0., 3., -13.38).with_rotation(
+                    Quat::from_rotation_x(1.5707964)
+                        * Quat::from_rotation_y(t * (i as f32 + 1.) * 0.75),
+                )
+            }
             Moving::Person(n) => person(n),
             Moving::Leg(s) => {
                 hero * Transform::from_xyz(0.132 * s, 0.83, 0.)
@@ -407,7 +425,9 @@ fn hud(
         } else {
             "Phía trước"
         };
-        if d.length() <= REACH {
+        if g.flying() {
+            hint = format!("Khinh công   ·   {name}");
+        } else if d.length() <= REACH {
             focus = match g.phase {
                 Story::Meet => {
                     "Vân Nhi   /   Mạch ngọc đã tắt. Giúp ta đánh thức ba ấn nhé!     [F]  Nhận lời"
@@ -423,6 +443,15 @@ fn hud(
         focus = "Ba ấn đã sáng   ·   Hoàn thành nhiệm vụ     [R]  Chơi lại".into();
     }
     for (label, mut txt, mut n, mut vis) in &mut labels {
+        if matches!(label, Label::Focus | Label::Controls) {
+            let width = cam
+                .0
+                .logical_viewport_size()
+                .unwrap_or(Vec2::new(1280., 720.))
+                .x;
+            let cap = if *label == Label::Focus { 680. } else { 720. };
+            n.left = Val::Px((width - (width * 0.96).min(cap)) * 0.5);
+        }
         let value = match *label {
             Label::Title => continue,
             Label::Quest => match g.phase {
@@ -480,7 +509,7 @@ fn capture(
         35 => {
             g.pos = GUIDE;
             g.interact();
-            g.pos = Vec2::new(0., 8.);
+            g.pos = Vec2::new(0., 10.);
             g.zoom = 1.25;
             g.cooldown = COOLDOWN - 0.3;
         }

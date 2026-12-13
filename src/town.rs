@@ -137,6 +137,10 @@ fn house(m: &mut Art, at: Vec3, w: f32, h: f32) {
     );
 }
 fn blossom(m: &mut Art, r: &mut Seed, base: Vec3, t: f32) {
+    let shade = if base.z > 10. { 0x628049 } else { 0xbe9280 };
+    if base.z > 10. || base.z < 0. {
+        m.disc(base + p(0.45, 0.009, 0.), 1.28 * t, shade);
+    }
     let fork = base + p(0.18, 1.65, 0.) * t;
     m.bar(base, fork, 0.23 * t, 0.14 * t, 0x503541);
     for i in 0..8 {
@@ -252,7 +256,7 @@ pub fn town() -> Art {
             lamp(m, p(3.9 * s, 0., z), -s);
         }
         for (x, z, t) in [
-            (7.1, 13., 1.18),
+            (6.45, 13., 1.04),
             (10.6, 1.1, 1.12),
             (8.9, -8., 0.95),
             (6., -11.9, 1.34),
@@ -301,7 +305,38 @@ pub fn town() -> Art {
         };
         m.bar(point(i), point(i + 1), 0.051, 0.051, LIGHT);
     }
-    m.bar(p(0., 14., -18.), p(0., 17., -18.), 0.22, 0.016, GOLD);
+    for s in [-1., 1.] {
+        let banner = p(s * 2.28, 3.46, -13.54);
+        m.block(banner, p(0.71, 3.23, 0.09), RED);
+        m.block(banner, p(0.055, 3.23, 0.115), GOLD);
+        m.block(banner + p(0., -1.59, 0.), p(0.78, 0.105, 0.13), GOLD);
+        m.bar(
+            banner + p(0., 0.35, 0.09),
+            banner + p(0., 0., 0.09),
+            0.01,
+            0.21,
+            LIGHT,
+        );
+        m.bar(
+            banner + p(0., -0.35, 0.09),
+            banner + p(0., 0., 0.09),
+            0.01,
+            0.21,
+            LIGHT,
+        );
+        for z in [-7., -2., 0.] {
+            let base = p(10.96 * s, 0., z);
+            m.block(base + p(0., 0.65, 0.), p(0.48, 1.3, 0.48), OX);
+            m.block(base + p(0., 1.24, 0.), p(0.52, 0.09, 0.52), GOLD);
+        }
+        for i in 0..8 {
+            let x = s * (2.68 + i as f32 * 1.33);
+            let v = p(x, -0.175, 2.77);
+            m.crown(v, p(0.77, 0.34, 0.35), 0x777e76);
+            m.crown(v + p(0., 0.215, 0.084), p(0.59, 0.22, 0.32), 0x7da354);
+        }
+    }
+    m.bar(p(0., 14., -18.), p(0., 15.8, -18.), 0.22, 0.016, GOLD);
     for _ in 0..260 {
         let s = if r.rand() > 0.5 { 1. } else { -1. };
         let at = p(
