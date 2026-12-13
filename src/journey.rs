@@ -109,10 +109,19 @@ impl Journey {
         4. * 2.5 * t * (1. - t)
     }
 
+    pub fn targets(&self) -> impl Iterator<Item = Vec2> + '_ {
+        SEALS
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| self.phase == Story::Seek && !self.active[*i])
+            .map(|(_, at)| at)
+            .chain(matches!(self.phase, Story::Meet | Story::Return).then_some(GUIDE))
+    }
+
     pub fn click(&mut self, to: Vec2) {
-        let objective = self.objective().filter(|(at, _)| at.distance(to) < 2.2);
+        let objective = self.targets().find(|at| at.distance(to) < 1.4);
         self.auto_use = objective.is_some();
-        self.target = Some(objective.map_or(to, |(at, _)| at));
+        self.target = Some(objective.unwrap_or(to));
     }
 
     pub fn step(&mut self, dt: f32, input: Vec2, leap: bool) {

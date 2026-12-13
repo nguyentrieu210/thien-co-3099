@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   game:
     name: ${{ matrix.os }}
@@ -21,17 +20,6 @@ jobs:
       CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG: "false"
     steps:
       - uses: actions/checkout@v4
-      - name: Wait for initial Windows dependency cache
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for ($i=0; $i -lt 40; $i++) {
-            $status = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/49133750780" --jq .status
-            if ($status -ne 'in_progress') { break }
-            Start-Sleep -Seconds 15
-          }
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
@@ -74,3 +62,4 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+

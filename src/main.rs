@@ -245,13 +245,13 @@ fn control(
     }
     if mouse.just_pressed(MouseButton::Left) {
         if let Some(cursor) = window.cursor_position() {
-            let direct = g.objective().filter(|(v, _)| {
+            let direct = g.targets().find(|v| {
                 let h = if *v == GUIDE { 1.45 } else { 1.0 };
                 cam.0
                     .world_to_viewport(cam.1, loc(*v, h))
                     .is_ok_and(|xy| (xy.x - cursor.x).abs() < 34. && (xy.y - cursor.y).abs() < 76.)
             });
-            if let Some((v, _)) = direct {
+            if let Some(v) = direct {
                 g.click(v);
             } else if let Ok(ray) = cam.0.viewport_to_world(cam.1, cursor) {
                 if let Some(d) = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Dir3::Y)) {
