@@ -2,6 +2,7 @@
 mod actor;
 mod art;
 mod journey;
+mod sound;
 mod town;
 
 use art::*;
@@ -31,6 +32,7 @@ enum Moving {
 }
 #[derive(Component, PartialEq, Eq, Clone, Copy)]
 enum Label {
+    Sound,
     Title,
     Quest,
     Hint,
@@ -69,6 +71,7 @@ fn main() {
     let mut app = App::new();
     app.insert_resource(ClearColor(hue(0x9bd6f1)))
         .init_resource::<Journey>()
+        .init_resource::<sound::Mixer>()
         .add_plugins(
             DefaultPlugins
                 .set(bevy::pbr::PbrPlugin {
@@ -95,8 +98,8 @@ fn main() {
                     ..default()
                 }),
         )
-        .add_systems(Startup, setup)
-        .add_systems(Update, (control, animate, hud).chain());
+        .add_systems(Startup, (setup, sound::start))
+        .add_systems(Update, (control, sound::play, animate, hud).chain());
     if std::env::args().any(|x| x == "--capture") {
         app.add_systems(Last, capture);
     }
@@ -229,6 +232,7 @@ fn setup(
         Font::try_from_bytes(include_bytes!("../assets/BeVietnamPro-Medium.ttf").to_vec()).unwrap(),
     );
     for (kind, txt, size, x, y) in [
+        (Label::Sound, "", 13., 24., 65.),
         (Label::Title, "LẠC VÂN THÀNH", 21., 24., 20.),
         (Label::Quest, "", 17., 24., 20.),
         (Label::Hint, "", 16., 24., 76.),
@@ -455,6 +459,7 @@ fn animate(
 }
 fn hud(
     g: Res<Journey>,
+    mix: Res<sound::Mixer>,
     cam: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
     mut labels: Query<(&Label, &mut Text, &mut Node, &mut Visibility)>,
 ) {
@@ -498,6 +503,11 @@ fn hud(
             n.left = Val::Px((width - (width * 0.96).min(cap)) * 0.5);
         }
         let value = match *label {
+            Label::Sound => format!(
+                "M   Nhạc {}%    − / +     N   Hiệu ứng {}",
+                if mix.music { mix.level * 10 } else { 0 },
+                if mix.effects { "bật" } else { "tắt" }
+            ),
             Label::Title => continue,
             Label::Quest => match g.phase {
                 Story::Meet => "Gặp Vân Nhi".into(),

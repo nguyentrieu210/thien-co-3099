@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libasound2-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libudev-dev libxi-dev libxrandr-dev libxcursor-dev mesa-vulkan-drivers xvfb xauth python3-pil
+          sudo apt-get install -y libasound2-dev libasound2-plugins pulseaudio pulseaudio-utils libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libudev-dev libxi-dev libxrandr-dev libxcursor-dev mesa-vulkan-drivers xvfb xauth python3-pil
       - run: node score.mjs
       - run: rustc --version
       - run: cargo build --locked
@@ -38,9 +38,25 @@ jobs:
         env:
           WGPU_BACKEND: vulkan
         run: |
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=lacvan
+          pactl set-default-sink lacvan
+          printf 'pcm.!default { type pulse }\n' > "$XDG_RUNTIME_DIR/asound.conf"
+          printf '</usr/share/alsa/alsa.conf>\n' | cat - "$XDG_RUNTIME_DIR/asound.conf" > "$XDG_RUNTIME_DIR/alsa.conf"
+          export ALSA_CONFIG_PATH="$XDG_RUNTIME_DIR/alsa.conf"
+          parec -d lacvan.monitor --format=s16le --channels=2 --rate=32000 --raw > "$RUNNER_TEMP/playback.raw" &
+          recorder=$!
+          trap 'kill "$recorder" 2>/dev/null || true' EXIT
           timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" target/debug/thien-co-3099 --capture
           test -s town.png && test -s bridge.png
+          python3 - <<'PY'
+          import array,os,pathlib
+          raw = (pathlib.Path(os.environ['RUNNER_TEMP'])/'playback.raw').read_bytes()
+          samples = array.array('h',raw)
+          print('Recorded game output:',len(samples),'samples, peak',max(samples,default=0))
+          assert sum(abs(v)>100 for v in samples)>10000
+          PY
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
