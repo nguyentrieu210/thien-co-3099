@@ -137,6 +137,7 @@ fn house(m: &mut Art, at: Vec3, w: f32, h: f32) {
     );
 }
 fn blossom(m: &mut Art, r: &mut Seed, base: Vec3, t: f32) {
+    let mut bloom = Seed(base.x.to_bits() ^ base.z.to_bits());
     let shade = if base.z > 10. { 0x628049 } else { 0xbe9280 };
     if base.z > 10. || base.z < 0. {
         m.disc(base + p(0.45, 0.009, 0.), 1.28 * t, shade);
@@ -157,6 +158,25 @@ fn blossom(m: &mut Art, r: &mut Seed, base: Vec3, t: f32) {
                 p(0.73, 0.53, 0.73) * t,
                 [0xdc5674, 0xf97895, 0xffa4af, 0xffbec3, 0xff95ac, 0xffcede][j],
             );
+            // Small clusters are placed on the outside of each branch.
+            for _ in 0..12 {
+                let a = bloom.rand() * TAU;
+                let b = bloom.spread(1.17);
+                let n = p(a.cos() * b.cos(), b.sin(), a.sin() * b.cos());
+                let center = bud + p(0.729, 0.535, 0.729) * n * t;
+                let u = p(-a.sin(), 0., a.cos());
+                let v = n.cross(u);
+                let radial = |angle: f32| u * angle.sin() + v * angle.cos();
+                let radius = (0.047 + 0.11 * bloom.rand()) * t;
+                let col = [0xffcfcd, 0xff9bb5, 0xffdee0, 0xf56994][(bloom.rand() * 4.) as usize];
+                for k in 0..5 {
+                    let angle = k as f32 * TAU / 5.;
+                    let lo = center + radial(angle - 0.60) * radius * 0.41;
+                    let hi = center + radial(angle + 0.60) * radius * 0.41;
+                    let top = center + n * 0.026;
+                    m.quad(center, lo, top + radial(angle) * radius, hi, col, 1.08);
+                }
+            }
         }
     }
 }
@@ -248,6 +268,38 @@ pub fn town() -> Art {
     m.block(p(0., -0.36, 6.5), p(4.9, 0.72, 7.), STONE);
     path(m, r, 3, 10, 2, true);
     for s in [-1., 1.] {
+        let mut blades = Seed(702);
+        for _ in 0..640 {
+            let base = p(
+                s * (3.61 + blades.rand() * 4.4),
+                -0.025,
+                10.22 + blades.rand() * 8.,
+            );
+            for i in 0..3 {
+                let x = Vec3::X * (0.019 + blades.rand() * 0.022);
+                let tip = base
+                    + p(
+                        blades.spread(0.19),
+                        0.076 + blades.rand() * 0.19,
+                        blades.spread(0.12),
+                    );
+                m.quad(
+                    base - x,
+                    base + x,
+                    tip,
+                    tip,
+                    [0x396b56, 0x80ad49, 0xf3d364][i],
+                    1.,
+                );
+            }
+        }
+        for z in [-7., -2., 1., 11., 15.] {
+            let a = p(11.01 * s, 3.43, z);
+            m.block(a, p(0.045, 2.24, 0.68), RED);
+            m.block(a + p(-s * 0.04, 0., 0.), p(0.027, 2.23, 0.053), GOLD);
+            m.block(a + p(0., -1.12, 0.), p(0.12, 0.085, 0.79), GOLD);
+            m.crown(a + p(-s * 0.055, -0.21, 0.), p(0.045, 0.29, 0.19), LIGHT);
+        }
         for i in 0..4 {
             let z = 3. + 1.75 * i as f32;
             rail(m, p(s * 2.34, 0., z), p(s * 2.34, 0., z + 1.75));
@@ -361,4 +413,32 @@ pub fn town() -> Art {
         m.quad(at - t, at - v, at + t, at + v, 0xff8eab, 1.);
     }
     std::mem::take(m)
+}
+
+pub fn mill() -> Art {
+    let mut m = Art::default();
+    let point = |a: f32, r: f32, z: f32| p(a.cos() * r, a.sin() * r, z);
+    for i in 0..24 {
+        let a = TAU * i as f32 / 24.;
+        let b = a + TAU / 24.;
+        for z in [-0.24, 0.24] {
+            m.bar(point(a, 1.47, z), point(b, 1.47, z), 0.115, 0.115, 0x783d2d);
+            m.bar(point(a, 0.61, z), point(b, 0.61, z), 0.058, 0.058, 0x4fdcda);
+            if i % 2 == 0 {
+                m.bar(point(a, 0.12, z), point(a, 1.52, z), 0.096, 0.076, 0xae6439);
+                m.crown(point(a, 1.47, z + 0.1), Vec3::splat(0.075), GOLD);
+            }
+        }
+        m.quad(
+            point(a, 1.39, -0.3),
+            point(a, 1.68, -0.3),
+            point(a, 1.68, 0.3),
+            point(a, 1.39, 0.3),
+            0xb66e3c,
+            1.,
+        );
+    }
+    m.bar(p(0., 0., -0.45), p(0., 0., 0.45), 0.32, 0.32, 0x74362b);
+    m.bar(p(0., 0., 0.45), p(0., 0., 0.58), 0.225, 0.15, GOLD);
+    m
 }

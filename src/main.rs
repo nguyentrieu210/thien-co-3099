@@ -18,6 +18,8 @@ use journey::*;
 
 #[derive(Component, Clone, Copy)]
 enum Moving {
+    Mill,
+    Aura(Vec3, usize),
     Person(bool),
     Arm(bool, f32),
     Leg(f32),
@@ -114,8 +116,18 @@ fn setup(
     mut landscapes: ResMut<Assets<ink::Landscape>>,
     mut fonts: ResMut<Assets<Font>>,
 ) {
+    let simple = std::env::args().any(|s| s == "--simple")
+        || cfg!(windows)
+            && std::env::current_exe()
+                .ok()
+                .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
+                .is_some_and(|s| s.contains("vulkan"));
     cmd.spawn((
         Camera3d::default(),
+        bevy::core_pipeline::fxaa::Fxaa {
+            enabled: !simple,
+            ..default()
+        },
         bevy::render::view::NoIndirectDrawing,
         camera_at(&Journey::default()),
         Tonemapping::None,
@@ -145,12 +157,42 @@ fn setup(
         bevy::render::view::NoFrustumCulling,
         bevy::render::batching::NoAutomaticBatching,
     ));
-    if std::env::args().any(|s| s == "--simple") {
+    if simple {
         scenery.insert(MeshMaterial3d(paint.clone()));
     } else {
         scenery.insert(MeshMaterial3d(landscapes.add(ink::Landscape {
             sun: Vec4::new(-0.287, 0.247, 0., 0.),
         })));
+    }
+    if !simple {
+        let fade = mats.add(StandardMaterial {
+            unlit: true,
+            alpha_mode: AlphaMode::Add,
+            cull_mode: None,
+            ..default()
+        });
+        let amber = meshes.add(Art::glow(0xff7821).mesh());
+        let jade = meshes.add(Art::glow(0x39fff5).mesh());
+        let mut aura = |at: Vec3, i: usize| {
+            cmd.spawn((
+                Mesh3d(if i == 3 { amber.clone() } else { jade.clone() }),
+                MeshMaterial3d(fade.clone()),
+                bevy::render::view::NoFrustumCulling,
+                bevy::render::batching::NoAutomaticBatching,
+                Moving::Aura(at, i),
+            ));
+        };
+        for s in [-1., 1.] {
+            for z in [10., 3.] {
+                aura(p(s * 1.96, 2.05, z + 0.25), 3);
+            }
+            for z in [-9., -4., 1.] {
+                aura(p(s * 3.36, 2.05, z + 0.25), 3);
+            }
+        }
+        for (i, at) in SEALS.iter().enumerate() {
+            aura(loc(*at, 1.), i);
+        }
     }
     let mut put = |m: Art, part: Moving| {
         cmd.spawn((
@@ -161,6 +203,7 @@ fn setup(
             part,
         ));
     };
+    put(town::mill(), Moving::Mill);
     for npc in [false, true] {
         put(actor::body(npc), Moving::Person(npc));
         let mut shadow = Art::default();
@@ -273,7 +316,16 @@ fn setup(
                 n.left = Val::Px(x);
             }
         }
+        n.align_items = AlignItems::Center;
+        n.justify_content = JustifyContent::Center;
         cmd.spawn((
+            n,
+            BorderRadius::all(Val::Px(7.)),
+            BorderColor(hue(0xe1ae5d)),
+            BackgroundColor(Color::srgba(0.035, 0.093, 0.14, 0.89)),
+            kind,
+        ))
+        .with_child((
             Text::new(txt),
             TextFont {
                 font: font.clone(),
@@ -288,11 +340,6 @@ fn setup(
                 },
             )),
             TextLayout::new_with_justify(JustifyText::Center),
-            n,
-            BorderRadius::all(Val::Px(7.)),
-            BorderColor(hue(0xe1ae5d)),
-            BackgroundColor(Color::srgba(0.035, 0.093, 0.14, 0.89)),
-            kind,
         ));
     }
 }
@@ -380,6 +427,16 @@ fn animate(
     for (part, mut tr, mut vis) in &mut parts {
         let mut show = true;
         *tr = match *part {
+            Moving::Mill => Transform::from_xyz(8.37, 1.20, 3.51)
+                .with_rotation(Quat::from_rotation_z(-t * 0.29)),
+            Moving::Aura(mut at, i) => {
+                if i < 3 {
+                    show = !g.active[i];
+                    at.y += 0.10 * (2.7 * t + i as f32).sin();
+                }
+                Transform::from_translation(at)
+                    .with_scale(Vec3::splat(0.67 + 0.045 * (t * 3. + at.x).sin()))
+            }
             Moving::Gate(i) => {
                 show = g.active[i];
                 Transform::from_xyz(0., 3., -13.38).with_rotation(
@@ -470,7 +527,8 @@ fn hud(
     g: Res<Journey>,
     mix: Res<sound::Mixer>,
     cam: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
-    mut labels: Query<(&Label, &mut Text, &mut Node, &mut Visibility)>,
+    mut labels: Query<(&Label, &Children, &mut Node, &mut Visibility)>,
+    mut text: Query<&mut Text>,
 ) {
     let count = g.active.iter().filter(|x| **x).count();
     let mut hint = String::new();
@@ -501,7 +559,10 @@ fn hud(
     } else {
         focus = "Ba ấn đã sáng   ·   Hoàn thành nhiệm vụ     [R]  Chơi lại".into();
     }
-    for (label, mut txt, mut n, mut vis) in &mut labels {
+    for (label, children, mut n, mut vis) in &mut labels {
+        let Ok(mut txt) = text.get_mut(children[0]) else {
+            continue;
+        };
         if matches!(label, Label::Focus | Label::Controls) {
             let width = cam
                 .0

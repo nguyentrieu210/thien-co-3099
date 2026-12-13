@@ -12,6 +12,66 @@ const SKIN: u32 = 0xffc79c;
 pub fn body(guide: bool) -> Art {
     let mut m = Art::default();
     let robe = if guide { 0xe25742 } else { JADE };
+    let back = if guide { -1. } else { 1. };
+    for side in [-1., 1.] {
+        let edge = |x: f32, y: f32, z: f32| p(x * side, y, z * back);
+        m.quad(
+            edge(0.012, 0.91, 0.219),
+            edge(0.13, 0.91, 0.174),
+            edge(0.27, 0.235, 0.336),
+            edge(0.054, 0.15, 0.429),
+            if guide { 0xf98954 } else { 0x134459 },
+            1.,
+        );
+        m.bar(
+            edge(0.13, 0.91, 0.18),
+            edge(0.27, 0.235, 0.341),
+            0.008,
+            0.015,
+            BRASS,
+        );
+        m.bar(
+            edge(0.27, 0.235, 0.341),
+            edge(0.054, 0.15, 0.435),
+            0.014,
+            0.011,
+            BRASS,
+        );
+        m.bar(
+            edge(0., 1.06, 0.236),
+            edge(0.094, 1.17, 0.221),
+            0.009,
+            0.014,
+            BRASS,
+        );
+        m.bar(
+            edge(0., 1.28, 0.26),
+            edge(0.094, 1.17, 0.221),
+            0.009,
+            0.014,
+            BRASS,
+        );
+        m.bar(
+            edge(0.05, 1.22, 0.26),
+            edge(0.215, 1.29, 0.145),
+            0.011,
+            0.021,
+            BRASS,
+        );
+        for i in 0..3 {
+            let h = 0.282 + i as f32 * 0.066;
+            let x = 0.14 + i as f32 * 0.024;
+            m.crown(
+                edge(x, h, 0.397 - i as f32 * 0.017),
+                p(0.03, 0.038, 0.015),
+                if i == 1 { BRASS } else { 0x4fe6d8 },
+            );
+        }
+    }
+    for y in [0.945, 1.175] {
+        m.crown(p(0., y, 0.241 * back), p(0.049, 0.055, 0.028), BRASS);
+        m.crown(p(0., y, 0.263 * back), p(0.03, 0.038, 0.016), 0x4cffee);
+    }
     // Facing local -Z; the visitor turns towards the bridge.
     for (a, b, w, v, c) in [
         (0.27, 0.36, 0.395, 0.386, BRASS),
@@ -71,11 +131,19 @@ pub fn body(guide: bool) -> Art {
         }
         m.bar(p(0., 0.25, 0.), p(0., 0.05, 0.), 0.38, 0.466, IVORY);
     } else {
-        m.crown(p(0., 1.89, 0.167), Vec3::splat(0.119), RED);
-        m.bar(p(0., 1.905, 0.18), p(0.086, 1.80, 0.45), 0.09, 0.133, INK);
+        m.crown(p(0., 1.92, 0.167), Vec3::splat(0.119), RED);
         m.bar(
-            p(0.086, 1.8, 0.45),
-            p(0.157, 1.457, 0.582),
+            p(-0.162, 1.91, 0.18),
+            p(0.17, 1.94, 0.18),
+            0.018,
+            0.025,
+            BRASS,
+        );
+        m.crown(p(-0.167, 1.91, 0.18), Vec3::splat(0.036), 0x60fbef);
+        m.bar(p(0., 1.905, 0.18), p(-0.128, 1.79, 0.39), 0.09, 0.133, INK);
+        m.bar(
+            p(-0.128, 1.79, 0.39),
+            p(-0.33, 1.387, 0.49),
             0.128,
             0.019,
             INK,
@@ -107,6 +175,13 @@ pub fn limb(arm: bool) -> Art {
     if arm {
         m.crown(Vec3::ZERO, p(0.121, 0.121, 0.121), IVORY);
         m.bar(Vec3::ZERO, p(0., -0.36, 0.01), 0.105, 0.152, IVORY);
+        m.bar(
+            p(0., -0.286, 0.01),
+            p(0., -0.317, 0.01),
+            0.146,
+            0.151,
+            BRASS,
+        );
         m.bar(p(0., -0.35, 0.), p(0., -0.52, -0.074), 0.093, 0.07, BROWN);
         m.bar(
             p(0., -0.49, -0.063),

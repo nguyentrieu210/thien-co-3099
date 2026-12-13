@@ -19,6 +19,26 @@ fn radial(a: f32) -> Vec3 {
     p(a.cos(), 0., a.sin())
 }
 impl Art {
+    pub fn glow(color: u32) -> Self {
+        let mut mesh = Self::default();
+        for i in 0..32 {
+            let a = i as f32 * std::f32::consts::TAU / 32.;
+            let b = a + std::f32::consts::TAU / 32.;
+            mesh.tri(
+                Vec3::ZERO,
+                p(a.cos(), a.sin(), 0.),
+                p(b.cos(), b.sin(), 0.),
+                color,
+                1.,
+            );
+            let count = mesh.colors.len();
+            for j in 1..=2 {
+                mesh.colors[count - j][3] = 0.;
+            }
+            mesh.colors[count - 3][3] = 0.65;
+        }
+        mesh
+    }
     fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, col: u32, shade: f32) {
         let mut color = hue(col).to_linear().to_f32_array();
         for value in &mut color[..3] {
