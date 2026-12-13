@@ -1,23 +1,31 @@
-# Blender asset pipeline — Thiên Cơ 3099
+# Blender world pipeline — Thiên Cơ 3099 / Lạc Vân 0.3
 
-Original editable jade lantern, generated in Blender by Python, exported as GLB and embedded in the Bevy executable. The game does not need Blender installed to play.
+Three editable original Blender files in `art/source/`:
+- `lac_van_world.blend`: terrain, plaza/paving, jade bridge, lanterns, peach grove, street houses, banners, props, river rocks, gardens, imperial tower, mill support and distant mountains. Collections and material batches are named for editing.
+- `lac_van_mill.blend`: rotating waterwheel; game controls its transform.
+- `thien_co_lantern.blend`: separate jade lantern.
 
-## Windows / local
-
-Install Blender from https://www.blender.org/download/ (tested version is recorded in the asset manifest). Open `art/source/thien_co_lantern.blend` in Blender and edit/save the model. Re-export from the repo root:
+Edit and save any .blend, then from the repository root run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/blender/build.ps1
 ```
 
-Use `-Blender "C:\path\to\blender.exe"` or `BLENDER_EXE` if needed. To recreate a missing seed source only, use `-Seed`; it deliberately refuses to overwrite an existing .blend.
+Use `-Blender "C:\path\to\blender.exe"` or `BLENDER_EXE` if necessary. Exported GLB is embedded in the game EXE. Players do not need Blender. Local Rust toolchain: use `cargo +stable check --locked`, not the older machine default.
 
-On Linux, use `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/blender/pipeline.py` then `node tools/blender/verify.mjs`.
+Linux:
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/blender/pipeline.py
+for asset in lac_van_world lac_van_mill; do
+  blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/blender/world.py -- --asset "$asset"
+done
+node tools/blender/verify.mjs
+```
 
-The generated GLB and manifest are checked in so normal builds do not need Blender. The manifest binds the source and export SHA-256 hashes; CI rejects stale or malformed exports. Keep GLBs self-contained, with PBR material, local textures and Y-up conversion; budget 2 MiB per sample prop. Future props, character rigs and animations should get separate manifests, explicit provenance/licensing and performance budgets.
+Source-generation scripts only create missing originals with --seed and refuse to overwrite existing artist work. Re-export without --seed after editing. Each GLB has a source and output SHA-256 manifest. CI checks binary structure, geometry, PBR/emissive materials, named world groups and budgets (32 MiB / 550k triangles for the environment, 2 MiB / 20k triangles per prop). Normal game builds use checked-in GLBs; CI does not require Blender.
 
-## Game integration
+## Scope and compatibility
 
-The lantern is near the bridge approach at world (2.85, 0.02, 14.2). Existing player, NPC, quest and procedural terrain remain unchanged. Bevy loads Scene0 from the embedded GLB. The existing capture smoke test additionally waits for the GLB and dependencies. No external downloads at game runtime.
+The static town now uses Blender GLB instead of the old Rust town geometry; the runtime retains sky, shader-driven water and lightweight ripple/particle effects. Player, Vân Nhi, quest logic, controls, seal rings and the existing collision limitations are unchanged. No new skeletal character rig, baked textures or path tracing in this version. Original world coordinates preserve the bridge crossing and quest markers. Material batches reduce draw calls compared with one mesh per object. Ambient and directional PBR lighting is enabled; shadow maps remain off for compatibility with the existing DX12/Vulkan capture paths.
 
-This is a first integration asset, not a replacement of the current character meshes or a complete art pipeline for every asset category.
+GitHub Actions waits until all three embedded scenes instantiate before capturing frames. The existing moving-player and audio checks remain active. Passing these checks is not a real-GPU performance benchmark or visual art approval.

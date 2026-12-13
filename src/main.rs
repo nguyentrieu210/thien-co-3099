@@ -62,7 +62,7 @@ fn main() {
         .with_file_name("Lac-Van.log");
     let _ = std::fs::write(
         &log,
-        format!("Lac Van 0.2 / {backend:?} / CPU mesh preparation\n"),
+        format!("Lac Van 0.3 / {backend:?} / CPU mesh preparation\n"),
     );
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -93,7 +93,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.2  |  {backend:?}"),
+                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.3  |  {backend:?}"),
                         present_mode: bevy::window::PresentMode::Fifo,
                         resolution: WindowResolution::new(1280., 720.)
                             .with_scale_factor_override(1.),
@@ -155,7 +155,7 @@ fn setup(
         ..default()
     });
     let mut scenery = cmd.spawn((
-        Mesh3d(meshes.add(town::town().mesh())),
+        Mesh3d(meshes.add(town::atmosphere().mesh())),
         bevy::render::view::NoFrustumCulling,
         bevy::render::batching::NoAutomaticBatching,
     ));
@@ -205,7 +205,6 @@ fn setup(
             part,
         ));
     };
-    put(town::mill(), Moving::Mill);
     for npc in [false, true] {
         put(actor::body(npc), Moving::Person(npc));
         let mut shadow = Art::default();
@@ -627,19 +626,21 @@ fn capture(
     mut exit: EventWriter<AppExit>,
     mut g: ResMut<Journey>,
     assets: Res<AssetServer>,
-    lantern: Res<blender_assets::BlenderLantern>,
+    world: Res<blender_assets::BlenderWorld>,
     children: Query<&Children>,
     mut asset_wait: Local<Option<std::time::Instant>>,
 ) {
     // Capture only after the Blender GLB and its dependencies have loaded.
-    if *frame == 0 && !blender_assets::ready(&assets, &lantern, &children) {
-        assert!(
-            !matches!(
-                assets.get_load_state(lantern.scene.id()),
-                Some(bevy::asset::LoadState::Failed(_))
-            ),
-            "Blender GLB failed to load"
-        );
+    if *frame == 0 && !blender_assets::ready(&assets, &world, &children) {
+        for (scene, _) in &world.scenes {
+            assert!(
+                !matches!(
+                    assets.get_load_state(scene.id()),
+                    Some(bevy::asset::LoadState::Failed(_))
+                ),
+                "Blender GLB failed to load"
+            );
+        }
         assert!(
             asset_wait
                 .get_or_insert_with(std::time::Instant::now)

@@ -15,5 +15,11 @@ $arguments = @('--background', '--factory-startup', '--disable-autoexec', '--pyt
 if ($Seed) { $arguments += '--seed' }
 & $Blender @arguments
 if ($LASTEXITCODE -ne 0) { throw "Blender export failed ($LASTEXITCODE)" }
+foreach ($asset in @('lac_van_world','lac_van_mill')) {
+    $worldArgs = @('--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', '--python', "$PSScriptRoot\world.py", '--', '--asset', $asset)
+    if ($Seed) { $worldArgs += '--seed' }
+    & $Blender @worldArgs
+    if ($LASTEXITCODE -ne 0) { throw "Blender world export failed ($asset)" }
+}
 & node "$PSScriptRoot\verify.mjs"
 if ($LASTEXITCODE -ne 0) { throw 'GLB validation failed' }

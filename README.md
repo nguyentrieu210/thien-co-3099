@@ -1,4 +1,4 @@
-# Thiên Cơ 3099 · Lạc Vân Thành 0.2
+# Thiên Cơ 3099 · Lạc Vân Thành 0.3
 
 Bản chơi thử 3D một người bằng Rust và Bevy. Gặp Vân Nhi bên cầu, đánh thức ba ấn ngọc theo thứ tự tùy chọn, rồi quay về gặp cô. Mỗi ấn làm sáng thêm một vòng trên cổng tháp. Trò chơi hoạt động ngoại tuyến.
 
@@ -22,17 +22,17 @@ Windows mặc định dùng DirectX 12. Nếu màn hình nháy hoặc mất nhâ
 
 ## Hình ảnh và âm nhạc
 
-Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nước và đèn lồng. Mã WGSL trong `src/ink.wgsl` tô màu theo vị trí, thời gian và góc nhìn. Bản nhẹ dùng vật liệu màu đỉnh, tắt FXAA và quầng sáng. Nhân vật và cảnh đều dùng dữ liệu hình khối do Rust tạo.
+Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nước và đèn lồng. Mã WGSL trong `src/ink.wgsl` tô màu theo vị trí, thời gian và góc nhìn. Bản nhẹ dùng vật liệu màu đỉnh, tắt FXAA và quầng sáng. Cảnh tĩnh 3D, thành trì, nhà phố, cầu, đèn, cây cối, đường lát đá và guồng nước sử dụng GLB xuất từ Blender. Nhân vật, hiệu ứng nhiệm vụ, cánh hoa, nước và bầu trời tiếp tục dùng hệ thống Rust/WGSL cũ.
 
 Nhạc nền **Gió qua cầu Ngọc** dài 60 giây, tiết tấu 80 BPM, giai điệu mô phỏng tiếng sáo và dây gảy. Bản nhạc cùng bảy hiệu ứng được tổng hợp từ `score.mjs`, không cần dịch vụ âm thanh bên ngoài. Nghe bản WAV trong mục **Lac-Van-OST** trên GitHub Actions.
 
 ## Asset 3D từ Blender
 
-Đèn ngọc Thiên Cơ được dựng bằng Blender, xuất GLB và nhúng trực tiếp vào EXE. Mở file `art/source/thien_co_lantern.blend` để chỉnh sửa. Sau khi lưu, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tools/blender/build.ps1` để cập nhật model trong game. Xem [hướng dẫn pipeline](art/README.md). Không cần cài Blender để chơi.
+Thế giới Lạc Vân Thành, guồng nước và đèn ngọc được dựng bằng Blender, xuất GLB và nhúng trực tiếp vào EXE. Mở `art/source/lac_van_world.blend`, `lac_van_mill.blend` hoặc `thien_co_lantern.blend` để chỉnh sửa. Sau khi lưu, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tools/blender/build.ps1` để cập nhật model trong game. Xem [hướng dẫn pipeline](art/README.md). Không cần cài Blender để chơi.
 
 ## Phát triển
 
-Dùng Node.js 22 trở lên để chạy `node score.mjs` trước khi biên dịch. Lệnh này tạo ngân hàng âm thanh trong `assets/sound`. Cargo nhúng âm thanh, shader và phông chữ vào tệp thực thi. Dùng `cargo build --locked` và `cargo test --locked` với Rust stable. Linux cần ALSA, X11 và Vulkan.
+Dùng Node.js 22 trở lên để chạy `node score.mjs` trước khi biên dịch. Lệnh này tạo ngân hàng âm thanh trong `assets/sound`. Cargo nhúng âm thanh, shader và phông chữ vào tệp thực thi. Dùng `cargo +stable build --locked` và `cargo +stable test --locked` với Rust stable. Linux cần ALSA, X11 và Vulkan.
 
 GitHub Actions kiểm tra Windows DirectX 12 và Linux Vulkan bằng các khung hình do game tạo khi chạy với `--capture`. Kiểm tra bao gồm độ ổn định của vùng tóc và áo nhân vật, ảnh lúc khinh công và tín hiệu âm thanh phát qua thiết bị ảo Linux. Các kết quả này không đo FPS trên máy thật.
 

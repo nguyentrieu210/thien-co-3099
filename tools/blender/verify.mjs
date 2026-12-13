@@ -4,27 +4,49 @@ import assert from 'node:assert/strict';
 const root = new URL('../../', import.meta.url);
 const read = p => readFileSync(new URL(p, root));
 const hash = b => createHash('sha256').update(b).digest('hex');
-const source = read('art/source/thien_co_lantern.blend');
-const glb = read('src/generated/thien_co_lantern.glb');
-const manifest = JSON.parse(read('src/generated/thien_co_lantern.json'));
-assert.equal(hash(source), manifest.source_sha256, 'Blender source changed; export again');
-assert.equal(hash(glb), manifest.glb_sha256, 'GLB changed; export again');
-assert.equal(glb.length, manifest.glb_bytes);
-assert(glb.length < 2 * 1024 * 1024, 'Sample prop exceeds 2 MiB budget');
-assert.equal(glb.readUInt32LE(0), 0x46546c67, 'Invalid GLB magic');
-assert.equal(glb.readUInt32LE(4), 2);
-assert.equal(glb.readUInt32LE(8), glb.length);
-const jsonLength = glb.readUInt32LE(12);
-assert.equal(glb.readUInt32LE(16), 0x4e4f534a);
-assert(jsonLength > 0 && 20 + jsonLength + 8 <= glb.length);
-const doc = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
-assert(doc.scenes?.[0]?.nodes?.length > 0, 'Missing default scene');
-assert(doc.meshes?.length > 0, 'Missing meshes');
-assert(doc.materials?.some(m => m.pbrMetallicRoughness), 'Missing PBR material');
-assert(doc.materials?.some(m => m.emissiveFactor?.some(v => v > 0)), 'Missing emissive material');
-assert(doc.buffers?.length === 1 && !doc.buffers[0].uri, 'GLB must be self contained');
-assert((doc.images ?? []).every(i => !i.uri), 'External images not allowed');
-const bin = 20 + jsonLength;
-assert.equal(glb.readUInt32LE(bin + 4), 0x004e4942, 'Missing binary chunk');
-assert.equal(bin + 8 + glb.readUInt32LE(bin), glb.length);
-console.log(`GLB_OK: ${glb.length} bytes, ${doc.meshes.length} meshes, ${doc.materials.length} PBR materials, Blender ${manifest.blender}`);
+for (const [name, maxBytes, maxTriangles] of [
+  ['thien_co_lantern', 2*1024*1024, 20000],
+  ['lac_van_world', 32*1024*1024, 550000],
+  ['lac_van_mill', 2*1024*1024, 20000],
+]) {
+  const source = read('art/source/'+name+'.blend');
+  const glb = read('src/generated/'+name+'.glb');
+  const manifest = JSON.parse(read('src/generated/'+name+'.json'));
+  assert.equal(manifest.asset, name);
+  assert.equal(hash(source), manifest.source_sha256, name+': Blender source changed; export again');
+  assert.equal(hash(glb), manifest.glb_sha256, name+': GLB changed; export again');
+  assert.equal(glb.length, manifest.glb_bytes);
+  assert(glb.length < maxBytes, name+': asset exceeds byte budget');
+  assert.equal(glb.readUInt32LE(0), 0x46546c67, 'Invalid GLB magic');
+  assert.equal(glb.readUInt32LE(4), 2);
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const jsonLength = glb.readUInt32LE(12);
+  assert.equal(glb.readUInt32LE(16), 0x4e4f534a);
+  assert(jsonLength > 0 && 20 + jsonLength + 8 <= glb.length);
+  const doc = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
+  assert(doc.scenes?.[0]?.nodes?.length > 0, 'Missing default scene');
+  assert(doc.meshes?.length > 0, 'Missing meshes');
+  assert(doc.materials?.some(m => m.pbrMetallicRoughness), 'Missing PBR material');
+  assert(doc.materials?.some(m => m.emissiveFactor?.some(v => v > 0)), 'Missing emissive material');
+  assert(doc.buffers?.length === 1 && !doc.buffers[0].uri, 'GLB must be self contained');
+  assert((doc.images ?? []).every(i => !i.uri), 'External images not allowed');
+  const bin = 20 + jsonLength;
+  assert.equal(glb.readUInt32LE(bin + 4), 0x004e4942, 'Missing binary chunk');
+  assert.equal(bin + 8 + glb.readUInt32LE(bin), glb.length);
+  let triangles = 0;
+  for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
+    assert(prim.attributes.POSITION !== undefined && prim.attributes.NORMAL !== undefined, 'Missing vertex position/normal');
+    assert.equal(prim.mode ?? 4, 4, 'Only triangles supported');
+    const count = doc.accessors[prim.indices ?? prim.attributes.POSITION].count;
+    assert.equal(count % 3, 0);
+    triangles += count/3;
+  }
+  assert(triangles <= maxTriangles, name+': asset exceeds triangle budget: '+triangles);
+  if (name === 'lac_van_world') {
+    const nodes = doc.nodes.map(n=>n.name??'');
+    for (const group of ['Terrain','Plaza','Jade bridge','Lanterns','Peach grove','Street houses','Banners','Street props','River rocks','Gardens','Imperial tower','Mill support','Distant mountains']) {
+      assert(nodes.some(n=>n.includes(group)), 'Missing world group: '+group);
+    }
+  }
+  console.log(`GLB_OK ${name}: ${glb.length} bytes, ${doc.meshes.length} meshes, ${doc.materials.length} PBR materials, ${triangles} triangles, Blender ${manifest.blender}`);
+}
