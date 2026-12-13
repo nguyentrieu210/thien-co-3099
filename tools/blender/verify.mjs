@@ -8,6 +8,8 @@ for (const [name, maxBytes, maxTriangles] of [
   ['thien_co_lantern', 2*1024*1024, 20000],
   ['lac_van_world', 32*1024*1024, 550000],
   ['lac_van_mill', 2*1024*1024, 20000],
+  ['thien_co_hero', 4*1024*1024, 50000],
+  ['van_nhi', 4*1024*1024, 50000],
 ]) {
   const source = read('art/source/'+name+'.blend');
   const glb = read('src/generated/'+name+'.glb');
@@ -47,6 +49,30 @@ for (const [name, maxBytes, maxTriangles] of [
     for (const group of ['Terrain','Plaza','Jade bridge','Lanterns','Peach grove','Street houses','Banners','Street props','River rocks','Gardens','Imperial tower','Mill support','Distant mountains']) {
       assert(nodes.some(n=>n.includes(group)), 'Missing world group: '+group);
     }
+  }
+  if (name === 'thien_co_hero' || name === 'van_nhi') {
+    const expected = name === 'thien_co_hero' ? ['Idle','Run','Qinggong'] : ['Idle','Greet'];
+    assert.deepEqual(doc.animations?.map(a=>a.name), expected, 'Unexpected animation order');
+    assert.deepEqual(manifest.animations, expected, 'Animation manifest mismatch');
+    assert.equal(doc.skins?.length, 1, 'Expected one skin');
+    assert.equal(doc.skins[0].joints.length, manifest.joints);
+    assert(doc.skins[0].joints.length >= 24, 'Incomplete character skeleton');
+    assert(doc.skins[0].inverseBindMatrices !== undefined, 'Missing inverse bind matrices');
+    assert(doc.nodes.some(n=>n.skin===0 && n.mesh!==undefined), 'Missing skinned mesh node');
+    const joints = doc.skins[0].joints.map(i=>doc.nodes[i].name);
+    for (const j of ['root','pelvis','spine','chest','head','upper_arm.L','upper_arm.R','thigh.L','thigh.R','shin.L','shin.R','hair.01','hair.02','ribbon']) {
+      assert(joints.includes(j), 'Missing joint '+j);
+    }
+    for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
+      assert(prim.attributes.JOINTS_0!==undefined && prim.attributes.WEIGHTS_0!==undefined,'Unweighted character geometry');
+    }
+    for (const anim of doc.animations) {
+      const channels=anim.channels.filter(c=>c.target.path==='rotation');
+      assert(channels.length>=10,'Animation lacks joint rotation tracks: '+anim.name);
+      const duration=Math.max(...anim.samplers.map(s=>doc.accessors[s.input].max?.[0]??0));
+      assert(duration>=0.7 && duration<=2.1,'Animation duration invalid: '+anim.name+' '+duration);
+    }
+    console.log('RIG_OK '+name+': '+manifest.joints+' joints, clips '+expected.join(', '));
   }
   console.log(`GLB_OK ${name}: ${glb.length} bytes, ${doc.meshes.length} meshes, ${doc.materials.length} PBR materials, ${triangles} triangles, Blender ${manifest.blender}`);
 }

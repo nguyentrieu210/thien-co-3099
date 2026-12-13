@@ -21,5 +21,11 @@ foreach ($asset in @('lac_van_world','lac_van_mill')) {
     & $Blender @worldArgs
     if ($LASTEXITCODE -ne 0) { throw "Blender world export failed ($asset)" }
 }
+foreach ($asset in @('thien_co_hero','van_nhi')) {
+    $charArgs = @('--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', '--python', "$PSScriptRoot\characters.py", '--', '--asset', $asset)
+    if ($Seed) { $charArgs += '--seed' }
+    & $Blender @charArgs
+    if ($LASTEXITCODE -ne 0) { throw "Blender character export failed ($asset)" }
+}
 & node "$PSScriptRoot\verify.mjs"
 if ($LASTEXITCODE -ne 0) { throw 'GLB validation failed' }

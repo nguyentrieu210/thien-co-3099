@@ -1,0 +1,13 @@
+{
+  "asset": "van_nhi",
+  "license": "original project artwork",
+  "blender": "5.3.1",
+  "source_sha256": "b427718d9964acaa7594019c4f969902413d8ec73a60222b417f8f032569b3a9",
+  "glb_sha256": "1f48906b09466a9ec3cfa4efb4b7f0f27087aa074c8b71e872c85a565b8893e9",
+  "glb_bytes": 633028,
+  "joints": 24,
+  "animations": [
+    "Idle",
+    "Greet"
+  ]
+}
