@@ -40,18 +40,54 @@ enum Label {
 }
 
 fn main() {
+    use bevy::render::settings::{Backends, WgpuSettings};
+    let fallback = std::env::args().any(|s| s == "--vulkan")
+        || std::env::current_exe()
+            .ok()
+            .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
+            .is_some_and(|s| s.contains("vulkan"));
+    let backend = if cfg!(windows) && !fallback {
+        Backends::DX12
+    } else {
+        Backends::VULKAN
+    };
+    let log = std::env::current_exe()
+        .unwrap_or_default()
+        .with_file_name("Lac-Van.log");
+    let _ = std::fs::write(
+        &log,
+        format!("Lac Van 0.2 / {backend:?} / CPU mesh preparation\n"),
+    );
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&log) {
+            let _ = writeln!(f, "{info}");
+        }
+        previous(info);
+    }));
     let mut app = App::new();
     app.insert_resource(ClearColor(hue(0x9bd6f1)))
         .init_resource::<Journey>()
         .add_plugins(
             DefaultPlugins
+                .set(bevy::pbr::PbrPlugin {
+                    use_gpu_instance_buffer_builder: false,
+                    ..default()
+                })
                 .set(bevy::render::RenderPlugin {
+                    render_creation: WgpuSettings {
+                        backends: Some(backend),
+                        ..default()
+                    }
+                    .into(),
                     synchronous_pipeline_compilation: true,
                     ..default()
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "Thiên Cơ 3099  •  Lạc Vân Thành".into(),
+                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.2  |  {backend:?}"),
+                        present_mode: bevy::window::PresentMode::Fifo,
                         resolution: WindowResolution::new(1280., 720.)
                             .with_scale_factor_override(1.),
                         ..default()
@@ -74,6 +110,7 @@ fn setup(
 ) {
     cmd.spawn((
         Camera3d::default(),
+        bevy::render::view::NoIndirectDrawing,
         camera_at(&Journey::default()),
         Tonemapping::None,
         Msaa::Off,
@@ -105,6 +142,8 @@ fn setup(
         cmd.spawn((
             Mesh3d(meshes.add(m.mesh())),
             MeshMaterial3d(paint.clone()),
+            bevy::render::view::NoFrustumCulling,
+            bevy::render::batching::NoAutomaticBatching,
             part,
         ));
     };
@@ -502,6 +541,10 @@ fn capture(
 ) {
     *frame += 1;
     match *frame {
+        n @ 23..=29 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("check-{n}.png")));
+        }
         30 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("town.png"));

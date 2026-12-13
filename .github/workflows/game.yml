@@ -45,6 +45,7 @@ jobs:
         with:
           name: Lac-Van-Bevy
           path: |
+            check-*.png
             town.png
             bridge.png
             Cargo.lock
@@ -53,15 +54,7 @@ jobs:
       - name: Reject empty scene captures
         if: runner.os == 'Linux'
         run: |
-          /usr/bin/python3 - <<'PY'
-          from PIL import Image
-          for path in ["town.png", "bridge.png"]:
-              im = Image.open(path).convert("RGB")
-              assert im.size == (1280, 720)
-              colors = im.crop((200, 190, 1080, 540)).getcolors(1000000)
-              print(path, len(colors), "distinct colors in center")
-              assert len(colors) > 50 and max(n for n,_ in colors) < 240000
-          PY
+          /usr/bin/python3 checks/frames.py
       - name: Bundle game and font license
         if: runner.os == 'Windows'
         run: |
@@ -74,4 +67,22 @@ jobs:
           name: Thien-Co-3099-Windows-x64
           path: dist/
           if-no-files-found: error
+          retention-days: 7
+      - name: Capture on Windows via DirectX 12
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ./dist/thien-co-3099.exe -ArgumentList '--capture' -WindowStyle Hidden -PassThru -Wait
+          Get-Content dist/Lac-Van.log -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Game exited with $($p.ExitCode)" }
+          python -m pip install --quiet pillow
+          python checks/frames.py
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: Windows-frames
+          path: |
+            dist/Lac-Van.log
+            *.png
           retention-days: 7
