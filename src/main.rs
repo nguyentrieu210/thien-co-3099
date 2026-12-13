@@ -42,14 +42,22 @@ fn main() {
     let mut app = App::new();
     app.insert_resource(ClearColor(hue(0x9bd6f1)))
         .init_resource::<Journey>()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Thiên Cơ 3099  •  Lạc Vân Thành".into(),
-                resolution: WindowResolution::new(1280., 720.).with_scale_factor_override(1.),
-                ..default()
-            }),
-            ..default()
-        }))
+        .add_plugins(
+            DefaultPlugins
+                .set(bevy::render::RenderPlugin {
+                    synchronous_pipeline_compilation: true,
+                    ..default()
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "Thiên Cơ 3099  •  Lạc Vân Thành".into(),
+                        resolution: WindowResolution::new(1280., 720.)
+                            .with_scale_factor_override(1.),
+                        ..default()
+                    }),
+                    ..default()
+                }),
+        )
         .add_systems(Startup, setup)
         .add_systems(Update, (control, animate, hud).chain());
     if std::env::args().any(|x| x == "--capture") {
@@ -177,13 +185,15 @@ fn setup(
             position_type: PositionType::Absolute,
             padding: UiRect::axes(
                 Val::Px(if small { 7. } else { 18. }),
-                Val::Px(if small { 3. } else { 9. }),
+                Val::Px(if small { 2. } else { 3. }),
             ),
             border: UiRect::bottom(Val::Px(if small { 0. } else { 2. })),
             ..default()
         };
         if center {
             n.left = Val::Percent(0.);
+            n.width = Val::Px(if kind == Label::Focus { 680. } else { 720. });
+            n.max_width = Val::Percent(98.);
             n.right = Val::Percent(0.);
             n.margin = UiRect::horizontal(Val::Auto);
             n.bottom = Val::Px(if kind == Label::Focus { 75. } else { 18. });
@@ -463,22 +473,22 @@ fn capture(
 ) {
     *frame += 1;
     match *frame {
-        14 => {
+        30 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("town.png"));
         }
-        19 => {
+        35 => {
             g.pos = GUIDE;
             g.interact();
             g.pos = Vec2::new(0., 8.);
             g.zoom = 1.25;
             g.cooldown = COOLDOWN - 0.3;
         }
-        22 => {
+        39 => {
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        31 => {
+        48 => {
             exit.write(AppExit::Success);
         }
         _ => {}

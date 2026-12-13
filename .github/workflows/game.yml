@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libudev-dev libxi-dev libxrandr-dev libxcursor-dev mesa-vulkan-drivers xvfb xauth
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libudev-dev libxi-dev libxrandr-dev libxcursor-dev mesa-vulkan-drivers xvfb xauth python3-pil
       - run: rustc --version
       - run: cargo build
       - run: cargo test
@@ -50,6 +50,18 @@ jobs:
             Cargo.lock
           if-no-files-found: error
           retention-days: 7
+      - name: Reject empty scene captures
+        if: runner.os == 'Linux'
+        run: |
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image
+          for path in ["town.png", "bridge.png"]:
+              im = Image.open(path).convert("RGB")
+              assert im.size == (1280, 720)
+              colors = im.crop((200, 190, 1080, 540)).getcolors(1000000)
+              print(path, len(colors), "distinct colors in center")
+              assert len(colors) > 50 and max(n for n,_ in colors) < 240000
+          PY
       - name: Bundle game and font license
         if: runner.os == 'Windows'
         run: |
