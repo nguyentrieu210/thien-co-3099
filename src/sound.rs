@@ -20,11 +20,11 @@ const CUES: [&[u8]; 7] = [
     clip!("end"),
 ];
 #[derive(Resource)]
-struct Cues(Vec<Handle<AudioSource>>);
+pub struct Cues(Vec<Handle<AudioSource>>);
 #[derive(Component)]
-struct Music;
+pub struct Music;
 #[derive(Component)]
-struct Effect;
+pub struct Effect;
 #[derive(Resource)]
 pub struct Mixer {
     pub music: bool,

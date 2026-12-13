@@ -199,18 +199,26 @@ fn path(m: &mut Art, r: &mut Seed, start: i32, end: i32, width: i32, bridge: boo
 pub fn town() -> Art {
     let m = &mut Art::default();
     let r = &mut Seed(3099);
-    for i in 0..38 {
+    m.quad(
+        p(-125., -30., -86.),
+        p(125., -30., -86.),
+        p(125., 95., -86.),
+        p(-125., 95., -86.),
+        0x9bd6f1,
+        1.,
+    );
+    for i in 0..31 {
         let x = r.spread(56.);
         let z = -34. - r.rand() * 28.;
-        let h = r.rand() * 21. + 10.;
+        let h = (r.rand() * 14. + 6.) * if (x + 20.).abs() < 9. { 0.46 } else { 1. };
         m.bar(
             p(x, -2., z),
             p(x, h, z),
-            8.6,
-            2.7,
+            6.6,
+            1.9,
             [0x559b9b, 0x497c8d, 0x569188][i % 3],
         );
-        m.crown(p(x, h, z), p(3.4, 1.7, 3.4), 0x83ae7a);
+        m.crown(p(x, h, z), p(2.4, 1.7, 2.4), 0x83ae7a);
         if i % 4 == 2 {
             m.block(p(x, h / 2., z + 4.), p(0.45, h, 0.6), LIGHT);
         }

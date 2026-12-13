@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod actor;
 mod art;
+mod ink;
 mod journey;
 mod sound;
 mod town;
@@ -100,6 +101,7 @@ fn main() {
         )
         .add_systems(Startup, (setup, sound::start))
         .add_systems(Update, (control, sound::play, animate, hud).chain());
+    ink::install(&mut app);
     if std::env::args().any(|x| x == "--capture") {
         app.add_systems(Last, capture);
     }
@@ -109,6 +111,7 @@ fn setup(
     mut cmd: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
+    mut landscapes: ResMut<Assets<ink::Landscape>>,
     mut fonts: ResMut<Assets<Font>>,
 ) {
     cmd.spawn((
@@ -137,12 +140,18 @@ fn setup(
         cull_mode: None,
         ..default()
     });
-    cmd.spawn((
+    let mut scenery = cmd.spawn((
         Mesh3d(meshes.add(town::town().mesh())),
-        MeshMaterial3d(paint.clone()),
         bevy::render::view::NoFrustumCulling,
         bevy::render::batching::NoAutomaticBatching,
     ));
+    if std::env::args().any(|s| s == "--simple") {
+        scenery.insert(MeshMaterial3d(paint.clone()));
+    } else {
+        scenery.insert(MeshMaterial3d(landscapes.add(ink::Landscape {
+            sun: Vec4::new(-0.287, 0.247, 0., 0.),
+        })));
+    }
     let mut put = |m: Art, part: Moving| {
         cmd.spawn((
             Mesh3d(meshes.add(m.mesh())),
@@ -576,9 +585,10 @@ fn capture(
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        48 => {
+        n if n >= 48 && std::path::Path::new("bridge.png").exists() => {
             exit.write(AppExit::Success);
         }
+        n if n > 190 => panic!("frame capture timed out"),
         _ => {}
     }
 }
