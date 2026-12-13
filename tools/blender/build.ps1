@@ -1,0 +1,19 @@
+param([string]$Blender = $env:BLENDER_EXE, [switch]$Seed)
+$ErrorActionPreference = 'Stop'
+if (-not $Blender) {
+    $cmd = Get-Command blender.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $Blender = $cmd.Source }
+    else {
+        $Blender = Get-ChildItem "$env:ProgramFiles\Blender Foundation" -Filter blender.exe -Recurse -File -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+    }
+}
+if (-not $Blender -or -not (Test-Path -LiteralPath $Blender)) {
+    throw 'Blender not found; set BLENDER_EXE or pass -Blender.'
+}
+$arguments = @('--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', '--python', "$PSScriptRoot\pipeline.py", '--')
+if ($Seed) { $arguments += '--seed' }
+& $Blender @arguments
+if ($LASTEXITCODE -ne 0) { throw "Blender export failed ($LASTEXITCODE)" }
+& node "$PSScriptRoot\verify.mjs"
+if ($LASTEXITCODE -ne 0) { throw 'GLB validation failed' }

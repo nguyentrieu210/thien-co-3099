@@ -26,6 +26,10 @@ Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nư
 
 Nhạc nền **Gió qua cầu Ngọc** dài 60 giây, tiết tấu 80 BPM, giai điệu mô phỏng tiếng sáo và dây gảy. Bản nhạc cùng bảy hiệu ứng được tổng hợp từ `score.mjs`, không cần dịch vụ âm thanh bên ngoài. Nghe bản WAV trong mục **Lac-Van-OST** trên GitHub Actions.
 
+## Asset 3D từ Blender
+
+Đèn ngọc Thiên Cơ được dựng bằng Blender, xuất GLB và nhúng trực tiếp vào EXE. Mở file `art/source/thien_co_lantern.blend` để chỉnh sửa. Sau khi lưu, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tools/blender/build.ps1` để cập nhật model trong game. Xem [hướng dẫn pipeline](art/README.md). Không cần cài Blender để chơi.
+
 ## Phát triển
 
 Dùng Node.js 22 trở lên để chạy `node score.mjs` trước khi biên dịch. Lệnh này tạo ngân hàng âm thanh trong `assets/sound`. Cargo nhúng âm thanh, shader và phông chữ vào tệp thực thi. Dùng `cargo build --locked` và `cargo test --locked` với Rust stable. Linux cần ALSA, X11 và Vulkan.

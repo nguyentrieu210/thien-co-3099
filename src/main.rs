@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod actor;
 mod art;
+mod blender_assets;
 mod ink;
 mod journey;
 mod sound;
@@ -104,6 +105,7 @@ fn main() {
         .add_systems(Startup, (setup, sound::start))
         .add_systems(Update, (control, sound::play, animate, hud).chain());
     ink::install(&mut app);
+    blender_assets::install(&mut app);
     if std::env::args().any(|x| x == "--capture") {
         app.add_systems(Last, capture);
     }
@@ -624,7 +626,30 @@ fn capture(
     mut frame: Local<u32>,
     mut exit: EventWriter<AppExit>,
     mut g: ResMut<Journey>,
+    assets: Res<AssetServer>,
+    lantern: Res<blender_assets::BlenderLantern>,
+    children: Query<&Children>,
+    mut asset_wait: Local<Option<std::time::Instant>>,
 ) {
+    // Capture only after the Blender GLB and its dependencies have loaded.
+    if *frame == 0 && !blender_assets::ready(&assets, &lantern, &children) {
+        assert!(
+            !matches!(
+                assets.get_load_state(lantern.scene.id()),
+                Some(bevy::asset::LoadState::Failed(_))
+            ),
+            "Blender GLB failed to load"
+        );
+        assert!(
+            asset_wait
+                .get_or_insert_with(std::time::Instant::now)
+                .elapsed()
+                .as_secs()
+                < 60,
+            "Blender GLB scene did not instantiate"
+        );
+        return;
+    }
     *frame += 1;
     match *frame {
         21 => {
