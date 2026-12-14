@@ -55,21 +55,41 @@ fn spawn_world(mut commands: Commands, assets: Res<AssetServer>) {
         scenes.push((scene, entity.id()));
     }
     commands.insert_resource(BlenderWorld { scenes });
-    // PBR-lit town; existing actors and atmosphere use their original shaders.
+    let simple = crate::simple_graphics();
+    // High mode uses a warm sun, cool environment fill and real shadow maps.
     commands.insert_resource(AmbientLight {
         color: Color::srgb(0.79, 0.88, 1.0),
-        brightness: 450.0,
+        brightness: if simple { 450.0 } else { 650.0 },
         ..default()
     });
     commands.spawn((
         DirectionalLight {
             color: Color::srgb(1.0, 0.84, 0.66),
-            illuminance: 6500.0,
-            shadows_enabled: false,
+            illuminance: if simple { 6500.0 } else { 8500.0 },
+            shadows_enabled: !simple,
             ..default()
         },
         Transform::from_xyz(-3.0, 7.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+        bevy::pbr::CascadeShadowConfigBuilder {
+            num_cascades: 2,
+            first_cascade_far_bound: 14.0,
+            maximum_distance: 48.0,
+            ..default()
+        }
+        .build(),
     ));
+    if !simple {
+        commands.insert_resource(bevy::pbr::DirectionalLightShadowMap { size: 2048 });
+        commands.spawn((
+            DirectionalLight {
+                color: Color::srgb(0.52, 0.75, 1.0),
+                illuminance: 1300.0,
+                shadows_enabled: false,
+                ..default()
+            },
+            Transform::from_xyz(5.0, 4.0, -6.0).looking_at(Vec3::ZERO, Vec3::Y),
+        ));
+    }
 }
 
 pub fn ready(assets: &AssetServer, world: &BlenderWorld, children: &Query<&Children>) -> bool {

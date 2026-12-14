@@ -2,9 +2,9 @@
   "asset": "van_nhi",
   "license": "original project artwork",
   "blender": "5.3.1",
-  "source_sha256": "b427718d9964acaa7594019c4f969902413d8ec73a60222b417f8f032569b3a9",
-  "glb_sha256": "1f48906b09466a9ec3cfa4efb4b7f0f27087aa074c8b71e872c85a565b8893e9",
-  "glb_bytes": 633028,
+  "source_sha256": "db6274a964a31e187fc4633ffd69d9363d2e6d5520abab3205eb28b2e13f6024",
+  "glb_sha256": "d643cc24af5df4b12e247c80a97a1053d4af079c7413ccf22cd3932c0b63eaea",
+  "glb_bytes": 5506888,
   "joints": 24,
   "animations": [
     "Idle",

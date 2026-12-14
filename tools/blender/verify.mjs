@@ -6,10 +6,10 @@ const read = p => readFileSync(new URL(p, root));
 const hash = b => createHash('sha256').update(b).digest('hex');
 for (const [name, maxBytes, maxTriangles] of [
   ['thien_co_lantern', 2*1024*1024, 20000],
-  ['lac_van_world', 32*1024*1024, 550000],
+  ['lac_van_world', 64*1024*1024, 550000],
   ['lac_van_mill', 2*1024*1024, 20000],
-  ['thien_co_hero', 4*1024*1024, 50000],
-  ['van_nhi', 4*1024*1024, 50000],
+  ['thien_co_hero', 12*1024*1024, 50000],
+  ['van_nhi', 12*1024*1024, 50000],
 ]) {
   const source = read('art/source/'+name+'.blend');
   const glb = read('src/generated/'+name+'.glb');
@@ -35,6 +35,26 @@ for (const [name, maxBytes, maxTriangles] of [
   const bin = 20 + jsonLength;
   assert.equal(glb.readUInt32LE(bin + 4), 0x004e4942, 'Missing binary chunk');
   assert.equal(bin + 8 + glb.readUInt32LE(bin), glb.length);
+  const expectedTextures = {
+    lac_van_world: {granite:4096, paving_warm:2048, tile:2048, wood:2048},
+    thien_co_hero: {teal:2048, leather:2048},
+    van_nhi: {coral:2048, leather:2048}
+  }[name] ?? {};
+  for (const [material, size] of Object.entries(expectedTextures)) {
+    const mi = doc.materials.findIndex(m=>m.name===material);
+    assert(mi>=0, 'missing textured material '+material);
+    const t = doc.materials[mi].pbrMetallicRoughness.baseColorTexture;
+    assert(t, 'missing base color texture '+material);
+    const img = doc.images[doc.textures[t.index].source];
+    assert.equal(img.mimeType, 'image/png');
+    const view = doc.bufferViews[img.bufferView];
+    const png = glb.subarray(bin+8+(view.byteOffset??0),bin+8+(view.byteOffset??0)+view.byteLength);
+    assert.equal(png.readUInt32BE(0),0x89504e47,'invalid embedded PNG');
+    assert.equal(png.readUInt32BE(16),size,'incorrect texture width');
+    assert.equal(png.readUInt32BE(20),size,'incorrect texture height');
+    assert(doc.meshes.some(m=>m.primitives.some(p=>p.material===mi && p.attributes.TEXCOORD_0!==undefined)), 'missing texture coordinates '+material);
+    console.log('TEXTURE_OK '+name+' / '+material+' '+size+'x'+size);
+  }
   let triangles = 0;
   for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
     assert(prim.attributes.POSITION !== undefined && prim.attributes.NORMAL !== undefined, 'Missing vertex position/normal');

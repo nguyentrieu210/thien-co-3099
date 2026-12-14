@@ -1,4 +1,4 @@
-# Thiên Cơ 3099 · Lạc Vân Thành 0.4
+# Thiên Cơ 3099 · Lạc Vân Thành 0.5
 
 Bản chơi thử 3D một người bằng Rust và Bevy. Gặp Vân Nhi bên cầu, đánh thức ba ấn ngọc theo thứ tự tùy chọn, rồi quay về gặp cô. Mỗi ấn làm sáng thêm một vòng trên cổng tháp. Trò chơi hoạt động ngoại tuyến.
 
@@ -14,6 +14,7 @@ Windows mặc định dùng DirectX 12. Nếu màn hình nháy hoặc mất nhâ
 | Đến gần và tương tác | Nhấp vào Vân Nhi hoặc một ấn đang sáng |
 | Nói chuyện hoặc kích hoạt ấn ở gần | F |
 | Khinh công theo hướng đi | Space |
+| Kiếm khí (hiệu ứng thử nghiệm, hồi 2,4 giây) | Q |
 | Thu phóng và thay đổi độ cao góc nhìn | Con lăn chuột |
 | Bật hoặc tắt nhạc | M |
 | Giảm hoặc tăng âm lượng nhạc | Phím trừ hoặc phím bằng ở hàng số |
@@ -22,7 +23,7 @@ Windows mặc định dùng DirectX 12. Nếu màn hình nháy hoặc mất nhâ
 
 ## Hình ảnh và âm nhạc
 
-Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nước và đèn lồng. Mã WGSL trong `src/ink.wgsl` tô màu theo vị trí, thời gian và góc nhìn. Bản nhẹ dùng vật liệu màu đỉnh, tắt FXAA và quầng sáng. Cảnh tĩnh 3D, thành trì, nhà phố, cầu, đèn, cây cối, đường lát đá và guồng nước sử dụng GLB xuất từ Blender. Nhân vật chính và Vân Nhi sử dụng mô hình Blender có skin, 24 khớp xương mỗi nhân vật và trang phục nhiều lớp. Bevy chuyển giữa animation Idle, Run, Qinggong của nhân vật chính và Idle, Greet của Vân Nhi theo trạng thái gameplay. Hiệu ứng nhiệm vụ, cánh hoa, nước và bầu trời tiếp tục dùng Rust/WGSL.
+Cảnh chiều có mây, sương trên núi, dòng sông, hoa đào, guồng nước và đèn lồng. Mã WGSL trong `src/ink.wgsl` tô màu theo vị trí, thời gian và góc nhìn. Bản mặc định sử dụng HDR/AgX, bloom, ánh sáng phụ và bóng đổ thời gian thực; bản nhẹ tắt các hiệu ứng này và FXAA. Vật liệu Blender có 8 texture màu gốc tự sinh, 4K cho đá granite và 2K cho các bề mặt còn lại. Phím Q tạo vòng kiếm khí, ba cung sáng và 48 hạt sáng; chưa có sát thương hay hệ thống chiến đấu. Cảnh tĩnh 3D, thành trì, nhà phố, cầu, đèn, cây cối, đường lát đá và guồng nước sử dụng GLB xuất từ Blender. Nhân vật chính và Vân Nhi sử dụng mô hình Blender có skin, 24 khớp xương mỗi nhân vật và trang phục nhiều lớp. Bevy chuyển giữa animation Idle, Run, Qinggong của nhân vật chính và Idle, Greet của Vân Nhi theo trạng thái gameplay. Hiệu ứng nhiệm vụ, cánh hoa, nước và bầu trời tiếp tục dùng Rust/WGSL.
 
 Nhạc nền **Gió qua cầu Ngọc** dài 60 giây, tiết tấu 80 BPM, giai điệu mô phỏng tiếng sáo và dây gảy. Bản nhạc cùng bảy hiệu ứng được tổng hợp từ `score.mjs`, không cần dịch vụ âm thanh bên ngoài. Nghe bản WAV trong mục **Lac-Van-OST** trên GitHub Actions.
 
@@ -34,7 +35,7 @@ Thế giới Lạc Vân Thành, guồng nước, đèn ngọc và hai nhân vậ
 
 Dùng Node.js 22 trở lên để chạy `node score.mjs` trước khi biên dịch. Lệnh này tạo ngân hàng âm thanh trong `assets/sound`. Cargo nhúng âm thanh, shader và phông chữ vào tệp thực thi. Dùng `cargo +stable build --locked` và `cargo +stable test --locked` với Rust stable. Linux cần ALSA, X11 và Vulkan.
 
-GitHub Actions kiểm tra Windows DirectX 12 và Linux Vulkan bằng các khung hình do game tạo khi chạy với `--capture`. Kiểm tra bao gồm cấu trúc GLB, skin và animation, chọn trạng thái đứng/chạy/khinh công khi render, độ hiển thị nhân vật và tín hiệu âm thanh qua thiết bị ảo Linux. Các kết quả này không đo FPS trên máy thật.
+GitHub Actions kiểm tra Windows DirectX 12 và Linux Vulkan bằng các khung hình do game tạo khi chạy với `--capture`. Kiểm tra bao gồm cấu trúc GLB, skin và animation, chọn trạng thái đứng/chạy/khinh công khi render, so sánh ảnh bật/tắt mô hình để xác nhận nhân vật và môi trường thực sự được render, kiểm tra ảnh kiếm khí và tín hiệu âm thanh qua thiết bị ảo Linux. Các kết quả này không đo FPS trên máy thật.
 
 ## Phạm vi
 

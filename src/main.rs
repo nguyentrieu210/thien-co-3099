@@ -7,6 +7,7 @@ mod ink;
 mod journey;
 mod sound;
 mod town;
+mod vfx;
 
 use art::*;
 use bevy::{
@@ -60,7 +61,7 @@ fn main() {
         .with_file_name("Lac-Van.log");
     let _ = std::fs::write(
         &log,
-        format!("Lac Van 0.4 / {backend:?} / CPU mesh preparation\n"),
+        format!("Lac Van 0.5 / {backend:?} / CPU mesh preparation\n"),
     );
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -91,7 +92,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.4  |  {backend:?}"),
+                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.5  |  {backend:?}"),
                         present_mode: bevy::window::PresentMode::Fifo,
                         resolution: WindowResolution::new(1280., 720.)
                             .with_scale_factor_override(1.),
@@ -105,12 +106,22 @@ fn main() {
     ink::install(&mut app);
     blender_assets::install(&mut app);
     characters::install(&mut app);
+    vfx::install(&mut app);
     app.add_systems(Update, characters::play.after(control));
     if std::env::args().any(|x| x == "--capture") {
         app.add_systems(Last, capture);
     }
     app.run();
 }
+pub(crate) fn simple_graphics() -> bool {
+    std::env::args().any(|s| s == "--simple")
+        || cfg!(windows)
+            && std::env::current_exe()
+                .ok()
+                .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
+                .is_some_and(|s| s.contains("vulkan"))
+}
+
 fn setup(
     mut cmd: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -118,21 +129,24 @@ fn setup(
     mut landscapes: ResMut<Assets<ink::Landscape>>,
     mut fonts: ResMut<Assets<Font>>,
 ) {
-    let simple = std::env::args().any(|s| s == "--simple")
-        || cfg!(windows)
-            && std::env::current_exe()
-                .ok()
-                .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
-                .is_some_and(|s| s.contains("vulkan"));
-    cmd.spawn((
+    let simple = simple_graphics();
+    let mut camera = cmd.spawn((
         Camera3d::default(),
+        Camera {
+            hdr: !simple,
+            ..default()
+        },
         bevy::core_pipeline::fxaa::Fxaa {
             enabled: !simple,
             ..default()
         },
         bevy::render::view::NoIndirectDrawing,
         camera_at(&Journey::default()),
-        Tonemapping::None,
+        if simple {
+            Tonemapping::None
+        } else {
+            Tonemapping::AgX
+        },
         Msaa::Off,
         Projection::Perspective(PerspectiveProjection {
             fov: 0.99,
@@ -149,6 +163,12 @@ fn setup(
             ..default()
         },
     ));
+    if !simple {
+        camera.insert(bevy::core_pipeline::bloom::Bloom {
+            intensity: 0.13,
+            ..bevy::core_pipeline::bloom::Bloom::NATURAL
+        });
+    }
     let paint = mats.add(StandardMaterial {
         unlit: true,
         cull_mode: None,
@@ -578,7 +598,7 @@ fn hud(
                     "Khinh công".into()
                 };
                 format!(
-                    "WASD / Chuột trái   Di chuyển      SPACE   {status}      F   Tương tác      Cuộn   Thu phóng"
+                    "WASD / Chuột   Di chuyển   SPACE   {status}   F   Tương tác   Q   Kiếm khí"
                 )
             }
             Label::Hint => hint.clone(),
@@ -607,6 +627,7 @@ fn capture(
     rigs: Query<&characters::CharacterRig>,
     playback: Query<&characters::CharacterPlayback>,
     mut mesh_visibility: Query<&mut Visibility, With<Mesh3d>>,
+    mut skill: ResMut<vfx::SkillState>,
     mut asset_wait: Local<Option<std::time::Instant>>,
 ) {
     // Capture only after the Blender GLB and its dependencies have loaded.
@@ -706,8 +727,15 @@ fn capture(
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        n if n >= 65
-            && ["bridge.png", "actors-off.png", "world-off.png"]
+        59 => {
+            skill.trigger(&g);
+        }
+        63 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("skill.png"));
+        }
+        n if n >= 70
+            && ["bridge.png", "actors-off.png", "world-off.png", "skill.png"]
                 .iter()
                 .all(|file| std::path::Path::new(file).exists()) =>
         {

@@ -13,7 +13,7 @@ def diff(a, b, region, threshold=35):
     return sum(max(p)>threshold for p in d.getdata())
 
 town = read("town.png")
-for path in [f"check-{i}.png" for i in range(23,30)]+["town.png","bridge.png"]:
+for path in [f"check-{i}.png" for i in range(23,30)]+["town.png","bridge.png","skill.png"]:
     im=read(path)
     colors=im.crop((200,190,1080,540)).getcolors(1000000)
     assert len(colors)>50 and max(n for n,_ in colors)<240000, "empty scene: "+path
@@ -30,3 +30,4 @@ assert hero>900, "Blender hero did not render"
 assert guide>700, "Blender NPC did not render"
 assert world>35000, "Blender environment did not render"
 assert Path("bridge.png").stat().st_size>60000
+assert Path("skill.png").stat().st_size>60000

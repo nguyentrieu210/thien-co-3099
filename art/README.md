@@ -1,4 +1,4 @@
-# Blender world pipeline — Thiên Cơ 3099 / Lạc Vân 0.4
+# Blender world pipeline — Thiên Cơ 3099 / Lạc Vân 0.5
 
 Five editable original Blender files in `art/source/`:
 - `lac_van_world.blend`: terrain, plaza/paving, jade bridge, lanterns, peach grove, street houses, banners, props, river rocks, gardens, imperial tower, mill support and distant mountains. Collections and material batches are named for editing.
@@ -27,7 +27,7 @@ done
 node tools/blender/verify.mjs
 ```
 
-Source-generation scripts only create missing originals with --seed and refuse to overwrite existing artist work. Re-export without --seed after editing. Each GLB has a source and output SHA-256 manifest. CI checks binary structure, geometry, PBR/emissive materials, named world groups and budgets (32 MiB / 550k triangles for the environment, 2 MiB / 20k triangles per prop, 4 MiB / 50k triangles per character). Character validation additionally verifies skin weights, joint names, animation channels, clip order and duration. Normal game builds use checked-in GLBs; CI does not require Blender.
+Source-generation scripts only create missing originals with --seed and refuse to overwrite existing artist work. Re-export without --seed after editing. Each GLB has a source and output SHA-256 manifest. CI checks binary structure, geometry, PBR/emissive materials, named world groups and budgets (64 MiB / 550k triangles for the environment, 2 MiB / 20k triangles per prop, 12 MiB / 50k triangles per character). Character validation additionally verifies skin weights, joint names, animation channels, clip order and duration. Normal game builds use checked-in GLBs; CI does not require Blender.
 
 ## Scope and compatibility
 

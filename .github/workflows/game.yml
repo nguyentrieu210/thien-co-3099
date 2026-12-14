@@ -70,6 +70,7 @@ jobs:
             bridge.png
             actors-off.png
             world-off.png
+            skill.png
             Cargo.lock
           if-no-files-found: error
           retention-days: 7
