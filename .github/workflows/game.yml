@@ -68,6 +68,8 @@ jobs:
             check-*.png
             town.png
             bridge.png
+            actors-off.png
+            world-off.png
             Cargo.lock
           if-no-files-found: error
           retention-days: 7

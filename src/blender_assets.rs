@@ -12,6 +12,12 @@ pub fn install(app: &mut App) {
     embedded_asset!(app, "generated/lac_van_world.glb");
     embedded_asset!(app, "generated/lac_van_mill.glb");
     app.add_systems(Startup, spawn_world);
+    // The legacy render path disables GPU uniform building. Imported meshes must
+    // use the same non-batched direct drawing path as the procedural geometry.
+    app.add_systems(
+        PostUpdate,
+        prepare_imported_meshes.before(bevy::render::view::VisibilitySystems::CheckVisibility),
+    );
 }
 
 fn spawn_world(mut commands: Commands, assets: Res<AssetServer>) {
@@ -71,4 +77,15 @@ pub fn ready(assets: &AssetServer, world: &BlenderWorld, children: &Query<&Child
         assets.is_loaded_with_dependencies(scene.id())
             && children.get(*root).is_ok_and(|nodes| !nodes.is_empty())
     })
+}
+fn prepare_imported_meshes(
+    mut commands: Commands,
+    meshes: Query<Entity, (With<Mesh3d>, Added<Mesh3d>)>,
+) {
+    for entity in &meshes {
+        commands.entity(entity).insert((
+            bevy::render::batching::NoAutomaticBatching,
+            bevy::render::view::NoFrustumCulling,
+        ));
+    }
 }

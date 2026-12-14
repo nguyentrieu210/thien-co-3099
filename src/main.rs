@@ -606,6 +606,7 @@ fn capture(
     characters: Res<characters::CharacterScenes>,
     rigs: Query<&characters::CharacterRig>,
     playback: Query<&characters::CharacterPlayback>,
+    mut mesh_visibility: Query<&mut Visibility, With<Mesh3d>>,
     mut asset_wait: Local<Option<std::time::Instant>>,
 ) {
     // Capture only after the Blender GLB and its dependencies have loaded.
@@ -637,6 +638,20 @@ fn capture(
         return;
     }
     *frame += 1;
+    // Mask entire imported mesh hierarchies for differential screenshot tests.
+    let mut mask = |scenes: &[(Handle<Scene>, Entity)], hidden: bool| {
+        for (_, root) in scenes {
+            for entity in children.iter_descendants(*root) {
+                if let Ok(mut visibility) = mesh_visibility.get_mut(entity) {
+                    *visibility = if hidden {
+                        Visibility::Hidden
+                    } else {
+                        Visibility::Inherited
+                    };
+                }
+            }
+        }
+    };
     match *frame {
         21 => {
             // Exercise the walk animation and moving camera during the visibility check.
@@ -662,14 +677,28 @@ fn capture(
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("town.png"));
         }
-        37 => {
+        35 => mask(&characters.scenes, true),
+        38 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("actors-off.png"));
+        }
+        40 => {
+            mask(&characters.scenes, false);
+            mask(&world.scenes, true);
+        }
+        43 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("world-off.png"));
+        }
+        45 => mask(&world.scenes, false),
+        49 => {
             g.pos = GUIDE;
             g.interact();
             g.pos = Vec2::new(0., 10.);
             g.zoom = 1.25;
             g.cooldown = COOLDOWN;
         }
-        41 => {
+        53 => {
             assert!(
                 playback.iter().any(|p| !p.guide && p.current == 2),
                 "hero flight animation not selected"
@@ -677,7 +706,11 @@ fn capture(
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        n if n >= 52 && std::path::Path::new("bridge.png").exists() => {
+        n if n >= 65
+            && ["bridge.png", "actors-off.png", "world-off.png"]
+                .iter()
+                .all(|file| std::path::Path::new(file).exists()) =>
+        {
             exit.write(AppExit::Success);
         }
         n if n > 190 => panic!("frame capture timed out"),
