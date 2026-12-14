@@ -3,6 +3,7 @@ mod actor;
 mod art;
 mod blender_assets;
 mod characters;
+mod graphics;
 mod ink;
 mod journey;
 mod sound;
@@ -61,8 +62,9 @@ fn main() {
         .with_file_name("Lac-Van.log");
     let _ = std::fs::write(
         &log,
-        format!("Lac Van 0.5 / {backend:?} / CPU mesh preparation\n"),
+        format!("Lac Van 0.5.1 / {backend:?} / CPU mesh preparation\n"),
     );
+    let capture_mode = std::env::args().any(|x| x == "--capture");
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         use std::io::Write;
@@ -70,6 +72,10 @@ fn main() {
             let _ = writeln!(f, "{info}");
         }
         previous(info);
+        // Worker-thread GPU failures must fail CI immediately, not hang the window.
+        if capture_mode {
+            std::process::exit(1);
+        }
     }));
     let mut app = App::new();
     app.insert_resource(ClearColor(hue(0x9bd6f1)))
@@ -92,7 +98,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.5  |  {backend:?}"),
+                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.5.1  |  {backend:?}"),
                         present_mode: bevy::window::PresentMode::Fifo,
                         resolution: WindowResolution::new(1280., 720.)
                             .with_scale_factor_override(1.),
@@ -100,6 +106,12 @@ fn main() {
                     }),
                     ..default()
                 }),
+        )
+        .add_systems(PreStartup, graphics::configure)
+        .add_systems(
+            PostUpdate,
+            graphics::budget_textures
+                .before(bevy::render::view::VisibilitySystems::CheckVisibility),
         )
         .add_systems(Startup, (setup, sound::start))
         .add_systems(Update, (control, sound::play, animate, hud).chain());
@@ -113,23 +125,15 @@ fn main() {
     }
     app.run();
 }
-pub(crate) fn simple_graphics() -> bool {
-    std::env::args().any(|s| s == "--simple")
-        || cfg!(windows)
-            && std::env::current_exe()
-                .ok()
-                .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
-                .is_some_and(|s| s.contains("vulkan"))
-}
-
 fn setup(
     mut cmd: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
     mut landscapes: ResMut<Assets<ink::Landscape>>,
     mut fonts: ResMut<Assets<Font>>,
+    profile: Res<graphics::GraphicsProfile>,
 ) {
-    let simple = simple_graphics();
+    let simple = profile.simple;
     let mut camera = cmd.spawn((
         Camera3d::default(),
         Camera {
@@ -270,7 +274,7 @@ fn setup(
         1.,
     );
     let petal = meshes.add(petal.mesh());
-    for _ in 0..70 {
+    for _ in 0..if simple { 24 } else { 70 } {
         cmd.spawn((
             Mesh3d(petal.clone()),
             MeshMaterial3d(paint.clone()),
@@ -279,7 +283,7 @@ fn setup(
             Moving::Petal(p(r.spread(12.), r.rand() * 6., 4. + r.spread(13.))),
         ));
     }
-    for _ in 0..12 {
+    for _ in 0..if simple { 6 } else { 12 } {
         let mut a = Art::default();
         a.ring(Vec3::ZERO, 0.5, 0.024, 0xaffff3);
         cmd.spawn((

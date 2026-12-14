@@ -58,6 +58,7 @@ fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
+    profile: Res<crate::graphics::GraphicsProfile>,
 ) {
     let jade = mats.add(StandardMaterial {
         base_color: Color::srgba(0.16, 0.93, 0.82, 0.70),
@@ -124,7 +125,7 @@ fn setup(
             SwordFx::Arc(i),
         );
     }
-    for i in 0..48 {
+    for i in 0..if profile.simple { 16 } else { 48 } {
         put(
             spark.clone(),
             if i % 3 == 0 {

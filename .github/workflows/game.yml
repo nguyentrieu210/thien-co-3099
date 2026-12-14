@@ -51,7 +51,7 @@ jobs:
           parec -d lacvan.monitor --format=s16le --channels=2 --rate=32000 --raw > "$RUNNER_TEMP/playback.raw" &
           recorder=$!
           trap 'kill "$recorder" 2>/dev/null || true' EXIT
-          timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" target/debug/thien-co-3099 --capture
+          timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" target/debug/thien-co-3099 --high --capture
           test -s town.png && test -s bridge.png
           python3 - <<'PY'
           import array,os,pathlib
@@ -99,6 +99,24 @@ jobs:
           New-Item -ItemType Directory -Path dist
           Copy-Item target/debug/thien-co-3099.exe dist/
           Copy-Item assets/OFL.txt dist/
+      - name: Verify DirectX 12 compatibility profile on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 9
+        shell: pwsh
+        run: |
+          # Hosted Windows runners may have only a software adapter.
+          # This still requires all world/actor/skill screenshots and their checks.
+          $p = Start-Process -FilePath ./dist/thien-co-3099.exe -ArgumentList '--simple','--capture' -WindowStyle Hidden -PassThru
+          if (-not $p.WaitForExit(420000)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Get-Content dist/Lac-Van.log -ErrorAction SilentlyContinue
+            throw "DX12 compatibility capture did not complete within 420 seconds"
+          }
+          Get-Content dist/Lac-Van.log -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Game exited with $($p.ExitCode)" }
+          if (-not (Select-String -Path dist/Lac-Van.log -SimpleMatch 'profile=compatibility' -Quiet)) { throw 'Unexpected graphics profile' }
+          python -m pip install --quiet pillow
+          python checks/frames.py
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
@@ -106,16 +124,6 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
-      - name: Capture on Windows via DirectX 12
-        if: runner.os == 'Windows'
-        timeout-minutes: 3
-        shell: pwsh
-        run: |
-          $p = Start-Process -FilePath ./dist/thien-co-3099.exe -ArgumentList '--capture' -WindowStyle Hidden -PassThru -Wait
-          Get-Content dist/Lac-Van.log -ErrorAction SilentlyContinue
-          if ($p.ExitCode -ne 0) { throw "Game exited with $($p.ExitCode)" }
-          python -m pip install --quiet pillow
-          python checks/frames.py
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Windows'
         with:

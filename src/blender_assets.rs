@@ -20,7 +20,11 @@ pub fn install(app: &mut App) {
     );
 }
 
-fn spawn_world(mut commands: Commands, assets: Res<AssetServer>) {
+fn spawn_world(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    profile: Res<crate::graphics::GraphicsProfile>,
+) {
     let mut scenes = Vec::new();
     for (name, path, transform, moving) in [
         (
@@ -55,7 +59,7 @@ fn spawn_world(mut commands: Commands, assets: Res<AssetServer>) {
         scenes.push((scene, entity.id()));
     }
     commands.insert_resource(BlenderWorld { scenes });
-    let simple = crate::simple_graphics();
+    let simple = profile.simple;
     // High mode uses a warm sun, cool environment fill and real shadow maps.
     commands.insert_resource(AmbientLight {
         color: Color::srgb(0.79, 0.88, 1.0),
