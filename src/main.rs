@@ -1,10 +1,14 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod actor;
 mod art;
+mod blender_assets;
+mod characters;
+mod graphics;
 mod ink;
 mod journey;
 mod sound;
 mod town;
+mod vfx;
 
 use art::*;
 use bevy::{
@@ -21,10 +25,7 @@ enum Moving {
     Mill,
     Aura(Vec3, usize),
     Person(bool),
-    Arm(bool, f32),
-    Leg(f32),
     Shadow(bool),
-    Scarf,
     Marker(usize),
     Field(usize),
     Petal(Vec3),
@@ -61,8 +62,9 @@ fn main() {
         .with_file_name("Lac-Van.log");
     let _ = std::fs::write(
         &log,
-        format!("Lac Van 0.2 / {backend:?} / CPU mesh preparation\n"),
+        format!("Lac Van 0.5.1 / {backend:?} / CPU mesh preparation\n"),
     );
+    let capture_mode = std::env::args().any(|x| x == "--capture");
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         use std::io::Write;
@@ -70,6 +72,10 @@ fn main() {
             let _ = writeln!(f, "{info}");
         }
         previous(info);
+        // Worker-thread GPU failures must fail CI immediately, not hang the window.
+        if capture_mode {
+            std::process::exit(1);
+        }
     }));
     let mut app = App::new();
     app.insert_resource(ClearColor(hue(0x9bd6f1)))
@@ -92,7 +98,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.2  |  {backend:?}"),
+                        title: format!("Thiên Cơ 3099  •  Lạc Vân Thành  0.5.1  |  {backend:?}"),
                         present_mode: bevy::window::PresentMode::Fifo,
                         resolution: WindowResolution::new(1280., 720.)
                             .with_scale_factor_override(1.),
@@ -101,9 +107,19 @@ fn main() {
                     ..default()
                 }),
         )
+        .add_systems(PreStartup, graphics::configure)
+        .add_systems(
+            PostUpdate,
+            graphics::budget_textures
+                .before(bevy::render::view::VisibilitySystems::CheckVisibility),
+        )
         .add_systems(Startup, (setup, sound::start))
         .add_systems(Update, (control, sound::play, animate, hud).chain());
     ink::install(&mut app);
+    blender_assets::install(&mut app);
+    characters::install(&mut app);
+    vfx::install(&mut app);
+    app.add_systems(Update, characters::play.after(control));
     if std::env::args().any(|x| x == "--capture") {
         app.add_systems(Last, capture);
     }
@@ -115,22 +131,26 @@ fn setup(
     mut mats: ResMut<Assets<StandardMaterial>>,
     mut landscapes: ResMut<Assets<ink::Landscape>>,
     mut fonts: ResMut<Assets<Font>>,
+    profile: Res<graphics::GraphicsProfile>,
 ) {
-    let simple = std::env::args().any(|s| s == "--simple")
-        || cfg!(windows)
-            && std::env::current_exe()
-                .ok()
-                .and_then(|path| path.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
-                .is_some_and(|s| s.contains("vulkan"));
-    cmd.spawn((
+    let simple = profile.simple;
+    let mut camera = cmd.spawn((
         Camera3d::default(),
+        Camera {
+            hdr: !simple,
+            ..default()
+        },
         bevy::core_pipeline::fxaa::Fxaa {
             enabled: !simple,
             ..default()
         },
         bevy::render::view::NoIndirectDrawing,
         camera_at(&Journey::default()),
-        Tonemapping::None,
+        if simple {
+            Tonemapping::None
+        } else {
+            Tonemapping::AgX
+        },
         Msaa::Off,
         Projection::Perspective(PerspectiveProjection {
             fov: 0.99,
@@ -147,13 +167,19 @@ fn setup(
             ..default()
         },
     ));
+    if !simple {
+        camera.insert(bevy::core_pipeline::bloom::Bloom {
+            intensity: 0.13,
+            ..bevy::core_pipeline::bloom::Bloom::NATURAL
+        });
+    }
     let paint = mats.add(StandardMaterial {
         unlit: true,
         cull_mode: None,
         ..default()
     });
     let mut scenery = cmd.spawn((
-        Mesh3d(meshes.add(town::town().mesh())),
+        Mesh3d(meshes.add(town::atmosphere().mesh())),
         bevy::render::view::NoFrustumCulling,
         bevy::render::batching::NoAutomaticBatching,
     ));
@@ -203,20 +229,11 @@ fn setup(
             part,
         ));
     };
-    put(town::mill(), Moving::Mill);
     for npc in [false, true] {
-        put(actor::body(npc), Moving::Person(npc));
         let mut shadow = Art::default();
         shadow.disc(Vec3::ZERO, 0.43, 0x795b56);
         put(shadow, Moving::Shadow(npc));
-        for s in [-1., 1.] {
-            put(actor::limb(true), Moving::Arm(npc, s));
-            if !npc {
-                put(actor::limb(false), Moving::Leg(s));
-            }
-        }
     }
-    put(actor::ribbon(), Moving::Scarf);
     for i in 0..3 {
         let mut dial = Art::default();
         dial.ring(Vec3::ZERO, 1.11 - i as f32 * 0.31, 0.067, 0x6ffff2);
@@ -257,7 +274,7 @@ fn setup(
         1.,
     );
     let petal = meshes.add(petal.mesh());
-    for _ in 0..70 {
+    for _ in 0..if simple { 24 } else { 70 } {
         cmd.spawn((
             Mesh3d(petal.clone()),
             MeshMaterial3d(paint.clone()),
@@ -266,7 +283,7 @@ fn setup(
             Moving::Petal(p(r.spread(12.), r.rand() * 6., 4. + r.spread(13.))),
         ));
     }
-    for _ in 0..12 {
+    for _ in 0..if simple { 6 } else { 12 } {
         let mut a = Art::default();
         a.ring(Vec3::ZERO, 0.5, 0.024, 0xaffff3);
         cmd.spawn((
@@ -445,23 +462,6 @@ fn animate(
                 )
             }
             Moving::Person(n) => person(n),
-            Moving::Leg(s) => {
-                hero * Transform::from_xyz(0.132 * s, 0.83, 0.)
-                    .with_rotation(Quat::from_rotation_x(0.66 * s * wave))
-            }
-            Moving::Arm(n, s) => {
-                person(n)
-                    * Transform::from_xyz(s * 0.264, 1.25, 0.).with_rotation(
-                        Quat::from_rotation_z(s * if !n && g.flying() { 1.41 } else { 0.18 })
-                            * Quat::from_rotation_x(if n { 0.26 } else { -0.63 * s * wave }),
-                    )
-            }
-            Moving::Scarf => {
-                hero * Transform::from_xyz(0.18, 1.35, 0.17).with_rotation(
-                    Quat::from_rotation_y(0.16 * (4. * t).sin())
-                        * Quat::from_rotation_x(0.16 * (5. * t).cos()),
-                )
-            }
             Moving::Shadow(n) => {
                 let v = if n { GUIDE } else { g.pos };
                 Transform::from_translation(loc(v, if in_water(v) { 0.214 } else { 0.016 }))
@@ -602,7 +602,7 @@ fn hud(
                     "Khinh công".into()
                 };
                 format!(
-                    "WASD / Chuột trái   Di chuyển      SPACE   {status}      F   Tương tác      Cuộn   Thu phóng"
+                    "WASD / Chuột   Di chuyển   SPACE   {status}   F   Tương tác   Q   Kiếm khí"
                 )
             }
             Label::Hint => hint.clone(),
@@ -624,14 +624,69 @@ fn capture(
     mut frame: Local<u32>,
     mut exit: EventWriter<AppExit>,
     mut g: ResMut<Journey>,
+    assets: Res<AssetServer>,
+    world: Res<blender_assets::BlenderWorld>,
+    children: Query<&Children>,
+    characters: Res<characters::CharacterScenes>,
+    rigs: Query<&characters::CharacterRig>,
+    playback: Query<&characters::CharacterPlayback>,
+    mut mesh_visibility: Query<&mut Visibility, With<Mesh3d>>,
+    mut skill: ResMut<vfx::SkillState>,
+    mut asset_wait: Local<Option<std::time::Instant>>,
 ) {
+    // Capture only after the Blender GLB and its dependencies have loaded.
+    if *frame == 0
+        && (!blender_assets::ready(&assets, &world, &children)
+            || !characters::ready(&assets, &characters, &rigs, &children, &playback))
+    {
+        assert!(
+            !characters::failed(&assets, &characters),
+            "Blender character failed to load"
+        );
+        for (scene, _) in &world.scenes {
+            assert!(
+                !matches!(
+                    assets.get_load_state(scene.id()),
+                    Some(bevy::asset::LoadState::Failed(_))
+                ),
+                "Blender GLB failed to load"
+            );
+        }
+        assert!(
+            asset_wait
+                .get_or_insert_with(std::time::Instant::now)
+                .elapsed()
+                .as_secs()
+                < 60,
+            "Blender GLB scene did not instantiate"
+        );
+        return;
+    }
     *frame += 1;
+    // Mask entire imported mesh hierarchies for differential screenshot tests.
+    let mut mask = |scenes: &[(Handle<Scene>, Entity)], hidden: bool| {
+        for (_, root) in scenes {
+            for entity in children.iter_descendants(*root) {
+                if let Ok(mut visibility) = mesh_visibility.get_mut(entity) {
+                    *visibility = if hidden {
+                        Visibility::Hidden
+                    } else {
+                        Visibility::Inherited
+                    };
+                }
+            }
+        }
+    };
     match *frame {
         21 => {
             // Exercise the walk animation and moving camera during the visibility check.
-            g.target = Some(Vec2::new(0., 14.65));
+            g.target = Some(Vec2::new(0., 11.5));
         }
         n @ 23..=29 => {
+            assert!(
+                playback.iter().any(|p| !p.guide && p.current == 1),
+                "hero run animation not selected"
+            );
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk(format!("check-{n}.png")));
         }
@@ -640,21 +695,54 @@ fn capture(
             g.target = None;
         }
         33 => {
+            assert!(
+                playback.iter().any(|p| !p.guide && p.current == 0),
+                "hero idle animation not selected"
+            );
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("town.png"));
         }
-        37 => {
+        35 => mask(&characters.scenes, true),
+        38 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("actors-off.png"));
+        }
+        40 => {
+            mask(&characters.scenes, false);
+            mask(&world.scenes, true);
+        }
+        43 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("world-off.png"));
+        }
+        45 => mask(&world.scenes, false),
+        49 => {
             g.pos = GUIDE;
             g.interact();
             g.pos = Vec2::new(0., 10.);
             g.zoom = 1.25;
-            g.cooldown = COOLDOWN - 0.3;
+            g.cooldown = COOLDOWN;
         }
-        41 => {
+        53 => {
+            assert!(
+                playback.iter().any(|p| !p.guide && p.current == 2),
+                "hero flight animation not selected"
+            );
             cmd.spawn(Screenshot::primary_window())
                 .observe(save_to_disk("bridge.png"));
         }
-        n if n >= 52 && std::path::Path::new("bridge.png").exists() => {
+        59 => {
+            skill.trigger(&g);
+        }
+        63 => {
+            cmd.spawn(Screenshot::primary_window())
+                .observe(save_to_disk("skill.png"));
+        }
+        n if n >= 70
+            && ["bridge.png", "actors-off.png", "world-off.png", "skill.png"]
+                .iter()
+                .all(|file| std::path::Path::new(file).exists()) =>
+        {
             exit.write(AppExit::Success);
         }
         n if n > 190 => panic!("frame capture timed out"),

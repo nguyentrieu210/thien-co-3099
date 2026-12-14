@@ -24,6 +24,12 @@ rustc-ice-*.txt
 #.idea/
 
 /assets/sound/
+/art/source/*.blend1
+/art/source/*.blend2
+/tools/blender/__pycache__/
 /check-*.png
 /town.png
 /bridge.png
+/actors-off.png
+/world-off.png
+/skill.png

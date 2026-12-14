@@ -1,14 +1,15 @@
 [package]
 name = "thien-co-3099"
-version = "0.2.0"
+version = "0.5.1"
 edition = "2024"
 publish = false
 
 [dependencies]
 bevy = { version = "=0.16.1", default-features = false, features = [
     "std", "async_executor", "bevy_winit", "bevy_pbr", "bevy_ui", "bevy_text",
-    "bevy_audio", "wav", "multi_threaded", "png", "x11", "tonemapping_luts", "default_font"
+    "animation", "bevy_gltf", "bevy_scene", "bevy_audio", "wav", "multi_threaded", "png", "x11", "tonemapping_luts", "default_font"
 ] }
+wgpu-types = "=24.0.0"
 
 [profile.dev]
 debug = 0

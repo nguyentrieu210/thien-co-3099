@@ -1,0 +1,14 @@
+{
+  "asset": "thien_co_hero",
+  "license": "original project artwork",
+  "blender": "5.3.1",
+  "source_sha256": "d12ed8a341e1b87b4b4f5226457af437c9775d8072e4094428c2f7ed033e6bf3",
+  "glb_sha256": "dcf49c27bf27ab96fe405d09955fdbaaa4cc9f93580b67112bde39a49cbcc047",
+  "glb_bytes": 5470952,
+  "joints": 24,
+  "animations": [
+    "Idle",
+    "Run",
+    "Qinggong"
+  ]
+}
